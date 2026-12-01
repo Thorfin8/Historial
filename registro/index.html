@@ -79,6 +79,20 @@ input:focus,textarea:focus{outline:none;border-color:var(--azul);}
 .mic{font:inherit;font-size:13.5px;font-weight:600;color:var(--azul);background:var(--hielo);border:1.5px solid var(--linea);border-radius:20px;padding:6px 12px;margin-top:8px;cursor:pointer;}
 .mic.on{background:var(--rojo);border-color:var(--rojo);color:#fff;}
 .tip{font-size:12.5px;color:var(--gris);margin-top:6px;}
+/* Diario de cada día (opcional) */
+.hoy{background:var(--blanco);border:1.5px solid var(--azul);border-radius:14px;padding:14px;margin:0 0 14px;}
+.hoy h2{font-size:17px;color:var(--navy);margin:2px 0 2px;line-height:1.25;}
+.hoy .ayuda{margin:0 0 10px;}
+.hoy .chips{margin-bottom:10px;}
+.hoy .chips button{display:inline-flex;align-items:center;gap:5px;}
+.hoy .chips button.v.on{background:#E3F4EA;border-color:var(--verde);}
+.hoy .chips button.a.on{background:#FCF1D8;border-color:var(--ambar);}
+.hoy .chips button.r.on{background:#FBE4E1;border-color:var(--rojo);}
+.guardado{font-size:12.5px;color:var(--verde);margin-left:8px;}
+.nd{margin:0 0 4px 52px;}
+.nd .ver{font:inherit;font-size:12.5px;color:var(--azul);background:none;border:0;padding:0;cursor:pointer;text-align:left;}
+.nd textarea{min-height:60px;font-size:15px;margin-top:4px;}
+.nd .mic{margin-top:5px;font-size:12.5px;padding:4px 10px;}
 /* Tu evolución */
 .evo{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px;margin:18px 0 12px;}
 .evo h3{margin:0 0 4px;font-size:16px;color:var(--navy);}
@@ -126,9 +140,10 @@ const OPC = [
 const opc = k => OPC.find(o=>o.k===k);
 
 /* ===== Lo que se recuerda en este móvil ===== */
-let G = {nombre:'', acts:['','',''], hist:{}, borrador:null, sinInstal:false};
+let G = {nombre:'', acts:['','',''], hist:{}, borrador:null, sinInstal:false, diario:{}};
 try { const g = JSON.parse(localStorage.getItem(CLAVE)||'null'); if (g) G = Object.assign(G, g); } catch(e){}
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(G)); } catch(e){} };
+if (!G.diario || typeof G.diario!=='object') G.diario={};
 
 /* Las 3 actividades (y el nombre, si va) llegan en el enlace personal que manda Victor: #d=...
    Lo que va detrás de # se queda en el móvil: no llega a ninguna web. */
@@ -161,6 +176,11 @@ const SEMANAS = semanasDelMes();
 const futura = l => l > ESTA;
 const enviada = l => !!G.hist[l];
 const DEFECTO = ((HOY.getDay()+6)%7)>=4 ? ESTA : iso(mas(lunesDe(HOY),-7)); // de viernes a domingo, esta; si no, la pasada
+const HOYISO = iso(HOY);
+/* Diario: el color y una nota de cada día, guardados por fecha en este móvil (opcional; Victor, 01/12/2026) */
+(()=>{ const lim=iso(mas(HOY,-70)); Object.keys(G.diario).forEach(d=>{ if(d<lim) delete G.diario[d]; }); })();
+const dia = d => G.diario[d] || (G.diario[d]={c:null, t:''});
+const notaDe = d => (G.diario[d] && G.diario[d].t || '').trim();
 
 /* ===== Respuestas ===== */
 const nuevaSemana = () => ({p:[null,null,null], medio:null, peor:null, dias:[null,null,null,null,null,null,null], brote:null, fuera:'', pieza:null});
@@ -168,6 +188,9 @@ let R = G.borrador && Array.isArray(G.borrador.sel) ? G.borrador : null;
 if (R) R.sel = R.sel.filter(l=>SEMANAS.includes(l) && !futura(l));
 if (!R || !R.sel.length) R = {sel:[DEFECTO], w:{}, comentario: R?R.comentario:''};
 R.sel.forEach(l=>{ if(!R.w[l]) R.w[l]=nuevaSemana(); R.w[l].p=R.w[l].p.map(v=>typeof v==='string'?v:null); });
+function delDiario(l){ const w=R.w[l]; if(!w) return; for(let i=0;i<7;i++){ const d=iso(mas(deIso(l),i)); if(!w.dias[i] && G.diario[d] && G.diario[d].c) w.dias[i]=G.diario[d].c; } }
+function ponColor(d, c){ dia(d).c=c; Object.keys(R.w).forEach(l=>{ const i=Math.round((deIso(d)-deIso(l))/864e5); if(i>=0&&i<7) R.w[l].dias[i]=c; }); }
+R.sel.forEach(delDiario);
 let enviado=false, ultimoEnvio=null;
 const guardarR = () => { G.borrador=R; guardar(); };
 const ordenadas = () => R.sel.slice().sort();
@@ -183,6 +206,17 @@ function previa(l){ // la semana anterior (enviada o de este mismo envío) para 
 function escala(id, val, max=10){ let h=`<div class="escala${max===7?' e8':''}" data-esc="${id}">`; for(let i=0;i<=max;i++) h+=`<button type="button" data-v="${i}" class="${val===i?'on':''}">${i}</button>`; return h+'</div>'; }
 function chips(id, ops, val){ return `<div class="chips" data-chip="${id}">`+ops.map(o=>`<button type="button" data-v="${esc(o)}" class="${val===o?'on':''}">${esc(o)}</button>`).join('')+'</div>'; }
 const mic = id => `<button type="button" class="mic" data-mic="${id}">🎤 Dictar (si lo prefieres)</button>`;
+
+function notaDia(d){ const t=notaDe(d);
+  return `<div class="nd">${t?'':`<button type="button" class="ver" data-abrir="${d}">✎ Añadir cómo te sentiste (opcional)</button>`}
+    <div class="${t?'':'oculto'}" data-caja="${d}"><textarea data-nota="${d}" id="nd_${d}" placeholder="Cómo te sentiste ese día…">${esc(t)}</textarea>${mic('nd_'+d).replace('Dictar (si lo prefieres)','Dictar')}</div></div>`; }
+function tarjetaHoy(){ const d=dia(HOYISO), nom=HOY.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+  const b=(k,t,col)=>`<button type="button" class="${k} ${d.c===k?'on':''}" data-v="${k}">${col?`<span class="pt" style="background:var(--${col})"></span>`:''}${t}</button>`;
+  return `<section class="hoy" id="hoy"><p class="paso">Cada día · 20 segundos · si quieres</p><h2>¿Qué tal hoy, ${esc(nom)}?</h2>
+    <p class="ayuda">Apúntalo en el momento y el domingo no tendrás que acordarte: se guarda en este móvil y pasa solo a tu registro. No es obligatorio.</p>
+    <div class="chips" data-hoy>${b('no','No tocaba sesión')}${b('v','Verde','verde')}${b('a','Amarillo','ambar')}${b('r','Rojo','rojo')}</div>
+    <textarea data-nota="${HOYISO}" id="nd_hoy" placeholder="Cómo te has sentido hoy, qué has notado, qué te ha costado…">${esc(d.t)}</textarea>
+    ${mic('nd_hoy')}<span class="guardado oculto" id="okHoy">✓ Guardado</span></section>`; }
 
 function bloqueSemana(l, n, total){
   const w=R.w[l], U=previa(l), k=l;
@@ -202,7 +236,7 @@ function bloqueSemana(l, n, total){
       <button type="button" class="${w.dias[i]==='no'?'on':''}" data-v="no">—</button>
       <button type="button" class="v ${w.dias[i]==='v'?'on':''}" data-v="v" ${fut?'disabled':''}><span class="pt" style="background:var(--verde)"></span>Verde</button>
       <button type="button" class="a ${w.dias[i]==='a'?'on':''}" data-v="a" ${fut?'disabled':''}><span class="pt" style="background:var(--ambar)"></span>Amarillo</button>
-      <button type="button" class="r ${w.dias[i]==='r'?'on':''}" data-v="r" ${fut?'disabled':''}><span class="pt" style="background:var(--rojo)"></span>Rojo</button></div></div>`; }).join('')}</div>
+      <button type="button" class="r ${w.dias[i]==='r'?'on':''}" data-v="r" ${fut?'disabled':''}><span class="pt" style="background:var(--rojo)"></span>Rojo</button></div></div>${fut?'':notaDia(iso(f))}`; }).join('')}</div>
     ${n===1?`<p class="leyenda"><b>Verde</b>: 3/10 o menos, no sube mientras lo haces y al día siguiente igual o mejor. <b>Amarillo</b>: algo más cargado al día siguiente, se pasa en menos de 32 h. <b>Rojo</b>: pasa de 3, sube mientras lo haces o dura más de 32 h.</p>`:''}
     <div class="msg">Marca todos los días (aunque sea con «—»).</div></div>
 
@@ -266,6 +300,7 @@ function pintar(){
   <h1>Tu registro de la semana</h1>
   <p class="intro">Con esto veo si vamos bien o hay que cambiar algo en tu plantilla. No hay respuestas buenas ni malas: pon lo que ha pasado de verdad.</p>
   ${instal()}
+  ${tarjetaHoy()}
 
   <div class="q" id="b_nombre"><label class="l" for="nombre">Tu nombre</label>
     <input type="text" id="nombre" value="${esc(G.nombre)}" autocomplete="name"><div class="msg">Escribe tu nombre.</div></div>
@@ -317,7 +352,7 @@ function dictar(btn){
 function enlazar(){
   document.querySelectorAll('[data-semana]').forEach(b=>b.onclick=()=>{ const l=b.dataset.semana;
     if (R.sel.includes(l)) { if(R.sel.length>1) R.sel=R.sel.filter(x=>x!==l); }
-    else { if(R.sel.length>=MAX_SEMANAS){ alert('Como mucho, dos semanas a la vez. Quita una para marcar otra.'); return; } R.sel.push(l); if(!R.w[l]) R.w[l]=nuevaSemana(); }
+    else { if(R.sel.length>=MAX_SEMANAS){ alert('Como mucho, dos semanas a la vez. Quita una para marcar otra.'); return; } R.sel.push(l); if(!R.w[l]) R.w[l]=nuevaSemana(); delDiario(l); }
     guardarR(); const y=window.scrollY; pintar(); window.scrollTo(0,y); });
   document.querySelectorAll('section.bloque').forEach(sec=>{ const l=sec.dataset.sem, w=R.w[l];
     sec.querySelectorAll('[data-opc]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; w.p[+el.dataset.opc]=b.dataset.v;
@@ -328,11 +363,17 @@ function enlazar(){
       el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
       if(id==='brote'){ sec.querySelector('[data-peor]').classList.toggle('oculto', w.brote!=='Sí'); if(w.brote==='No'){ w.peor=null; quitarErr('brote_'+l); } }
       guardarR(); });
-    sec.querySelectorAll('[data-dia]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; w.dias[+el.dataset.dia]=b.dataset.v;
+    sec.querySelectorAll('[data-dia]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; w.dias[+el.dataset.dia]=b.dataset.v; const dd=iso(mas(deIso(l),+el.dataset.dia)); dia(dd).c=b.dataset.v; if(dd===HOYISO) marcarHoy();
       el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); if(w.dias.every(Boolean)) quitarErr('dias_'+l); guardarR(); });
     sec.querySelectorAll('[data-txt]').forEach(el=>el.oninput=()=>{ w[el.dataset.txt]=el.value; guardarR(); });
   });
   document.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>dictar(b));
+  const hoyC=document.querySelector('[data-hoy]'); if(hoyC) hoyC.onclick=e=>{ const b=e.target.closest('button'); if(!b) return;
+    ponColor(HOYISO, b.dataset.v); guardarR(); const y=window.scrollY; pintar(); window.scrollTo(0,y); avisoHoy(); };
+  document.querySelectorAll('[data-abrir]').forEach(b=>b.onclick=()=>{ const d=b.dataset.abrir; b.remove(); const c=document.querySelector(`[data-caja="${d}"]`); c.classList.remove('oculto'); c.querySelector('textarea').focus(); });
+  document.querySelectorAll('[data-nota]').forEach(ta=>ta.oninput=()=>{ const d=ta.dataset.nota; dia(d).t=ta.value; guardar();
+    document.querySelectorAll(`[data-nota="${d}"]`).forEach(o=>{ if(o!==ta){ o.value=ta.value; const c=o.closest('[data-caja]'); if(c&&ta.value.trim()){ c.classList.remove('oculto'); const v=c.parentNode.querySelector('[data-abrir]'); if(v) v.remove(); } } });
+    if(d===HOYISO) avisoHoy(); });
   const t=(id,fn)=>{ const x=document.getElementById(id); if(x) x.oninput=()=>{ fn(x.value); guardar(); }; };
   t('nombre',v=>{G.nombre=v; quitarErr('nombre');});
   [0,1,2].forEach(i=>t('act'+i,v=>{G.acts[i]=v; quitarErr('acts');
@@ -340,6 +381,8 @@ function enlazar(){
   t('comentario',v=>{R.comentario=v; G.borrador=R;});
   const ca=document.getElementById('cambiarActs'); if(ca) ca.onclick=()=>{ editarActs=true; pintar(); document.getElementById('b_acts').scrollIntoView({block:'center'}); };
 }
+function marcarHoy(){ const c=document.querySelector('[data-hoy]'); if(c) c.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===dia(HOYISO).c)); }
+let tAviso=null; function avisoHoy(){ const o=document.getElementById('okHoy'); if(!o) return; o.classList.remove('oculto'); clearTimeout(tAviso); tAviso=setTimeout(()=>o.classList.add('oculto'),1800); }
 function quitarErr(id){ const b=document.getElementById('b_'+id); if(b) b.classList.remove('err'); }
 function validar(){
   if(!tieneActs() && !editarActs){ editarActs=true; pintar(); }
@@ -423,12 +466,15 @@ function crearPDF(){
     });
     y+=18; doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(...NAVY);
     doc.text(limpio(sem.txt+'   ·   '+sem.sesiones+' sesiones: '+sem.verde+' verde, '+sem.amarillo+' amarillo, '+sem.rojo+' rojo'),M,y); y+=9;
+    const notas=DIAS.map((d,i)=>notaDe(iso(mas(deIso(l),i))));
+    if(notas.some(Boolean)){ titulo('Cómo se sintió cada día');
+      notas.forEach((t,i)=>{ if(t) fila(['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][i]+' '+mas(deIso(l),i).getDate()+({v:' · verde',a:' · amarillo',r:' · rojo'}[w.dias[i]]||''), t); }); y+=2; }
     titulo('Lo demás');
     fila('¿Algún brote esa semana?', w.brote);
     fila('¿Algo fuera del programa?', w.fuera.trim());
     fila('Días que cumplió todos sus hábitos', w.pieza==null?'-':w.pieza+' de 7');
     if(si===sems.length-1) fila('Comentario', R.comentario.trim());
-    registros.push({lunes:l, acts, act_cambio:w.p, act_cambio_aprox:w.p.map(k=>opc(k).v), dolor_medio:w.medio, peor:w.brote==='Sí'?w.peor:null, dias:w.dias, semana:sem, brote:w.brote, fuera:w.fuera.trim(), pieza:w.pieza, comentario:R.comentario.trim()});
+    registros.push({lunes:l, acts, act_cambio:w.p, act_cambio_aprox:w.p.map(k=>opc(k).v), dolor_medio:w.medio, peor:w.brote==='Sí'?w.peor:null, dias:w.dias, semana:sem, brote:w.brote, fuera:w.fuera.trim(), pieza:w.pieza, comentario:R.comentario.trim(), notas_dias:notas});
   });
 
   const n=doc.getNumberOfPages();
@@ -436,7 +482,7 @@ function crearPDF(){
     doc.text(limpio('Enviado el '+fecha+' · Confidencial: contiene datos de salud. Solo para Victor Sanz Fisio.'),M,290); doc.text(i+' / '+n,W-M,290,{align:'right'}); }
 
   // Datos en bruto dentro del PDF, para que el cerebro los lea sin teclear nada
-  const datos={v:4, tipo:'registro_semanal', enviado:ahora.toISOString(), registros};
+  const datos={v:5, tipo:'registro_semanal', enviado:ahora.toISOString(), registros};
   doc.setProperties({title:'Registro semanal', subject:'VSF_REGISTRO '+JSON.stringify(datos).replace(/[\u007f-￿]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')), creator:'Victor Sanz Fisio'});
   const base=G.nombre.trim().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'')||'paciente';
   return {doc, nombre:`Registro_${base}_${sems.join('_y_')}.pdf`};

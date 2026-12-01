@@ -89,9 +89,15 @@ input:focus,textarea:focus{outline:none;border-color:var(--azul);}
 .hoy .chips button.a.on{background:#FCF1D8;border-color:var(--ambar);}
 .hoy .chips button.r.on{background:#FBE4E1;border-color:var(--rojo);}
 .guardado{font-size:12.5px;color:var(--verde);margin-left:8px;}
-.nd{margin:0 0 4px 52px;}
+.nd{margin:0 0 10px 52px;}
+.diario{border-top:3px solid var(--azul);padding-top:6px;margin:22px 0 0;}
+.diario h2{font-size:19px;color:var(--navy);margin:6px 0 6px;line-height:1.25;}
+.diario h2 span{display:block;font-size:12px;letter-spacing:1px;color:var(--azul);text-transform:uppercase;}
+.diario .dia .chips button.v.on{background:#E3F4EA;border-color:var(--verde);}
+.diario .dia .chips button.a.on{background:#FCF1D8;border-color:var(--ambar);}
+.diario .dia .chips button.r.on{background:#FBE4E1;border-color:var(--rojo);}
 .nd .ver{font:inherit;font-size:12.5px;color:var(--azul);background:none;border:0;padding:0;cursor:pointer;text-align:left;}
-.nd textarea{min-height:60px;font-size:15px;margin-top:4px;}
+.nd textarea{min-height:46px;font-size:15px;margin-top:4px;padding:8px 10px;}
 .nd .mic{margin-top:5px;font-size:12.5px;padding:4px 10px;}
 /* Tu evolución */
 .evo{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px;margin:18px 0 12px;}
@@ -207,16 +213,25 @@ function escala(id, val, max=10){ let h=`<div class="escala${max===7?' e8':''}" 
 function chips(id, ops, val){ return `<div class="chips" data-chip="${id}">`+ops.map(o=>`<button type="button" data-v="${esc(o)}" class="${val===o?'on':''}">${esc(o)}</button>`).join('')+'</div>'; }
 const mic = id => `<button type="button" class="mic" data-mic="${id}">🎤 Dictar (si lo prefieres)</button>`;
 
-function notaDia(d){ const t=notaDe(d);
-  return `<div class="nd">${t?'':`<button type="button" class="ver" data-abrir="${d}">✎ Añadir cómo te sentiste (opcional)</button>`}
-    <div class="${t?'':'oculto'}" data-caja="${d}"><textarea data-nota="${d}" id="nd_${d}" placeholder="Cómo te sentiste ese día…">${esc(t)}</textarea>${mic('nd_'+d).replace('Dictar (si lo prefieres)','Dictar')}</div></div>`; }
-function tarjetaHoy(){ const d=dia(HOYISO), nom=HOY.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
-  const b=(k,t,col)=>`<button type="button" class="${k} ${d.c===k?'on':''}" data-v="${k}">${col?`<span class="pt" style="background:var(--${col})"></span>`:''}${t}</button>`;
-  return `<section class="hoy" id="hoy"><p class="paso">Cada día · 20 segundos · si quieres</p><h2>¿Qué tal hoy, ${esc(nom)}?</h2>
-    <p class="ayuda">Apúntalo en el momento y el domingo no tendrás que acordarte: se guarda en este móvil y pasa solo a tu registro. No es obligatorio.</p>
-    <div class="chips" data-hoy>${b('no','No tocaba sesión')}${b('v','Verde','verde')}${b('a','Amarillo','ambar')}${b('r','Rojo','rojo')}</div>
-    <textarea data-nota="${HOYISO}" id="nd_hoy" placeholder="Cómo te has sentido hoy, qué has notado, qué te ha costado…">${esc(d.t)}</textarea>
-    ${mic('nd_hoy')}<span class="guardado oculto" id="okHoy">✓ Guardado</span></section>`; }
+function notaDia(d){
+  return `<div class="nd"><textarea data-nota="${d}" id="nd_${d}" placeholder="Cómo te sentiste (opcional)">${esc(notaDe(d))}</textarea>${mic('nd_'+d).replace('Dictar (si lo prefieres)','Dictar')}</div>`; }
+/* Día a día: una caja por semana (las que registra y, para ir apuntando, la de esta semana) */
+function diaADia(){
+  const sems=[...new Set(R.sel.concat(ESTA))].filter(l=>!futura(l)).sort();
+  const caja = l => { const w=R.w[l];
+    return `<div class="q" id="b_dias_${l}"><span class="l">Semana ${esc(rango(l))}${R.sel.includes(l)?'':'<span class="ayuda">Para ir apuntando cada día. La mandas cuando acabe la semana.</span>'}</span>
+    <div class="dias">${DIAS.map((dn,i)=>{ const f=mas(deIso(l),i), d=iso(f), fut=f>HOY, c=(w&&w.dias[i])||(G.diario[d]&&G.diario[d].c)||null;
+      return `<div class="dia"><b>${dn}<small>${f.getDate()}</small></b><div class="chips" data-dd="${d}">
+      <button type="button" class="${c==='no'?'on':''}" data-v="no" ${fut?'disabled':''}>—</button>
+      <button type="button" class="v ${c==='v'?'on':''}" data-v="v" ${fut?'disabled':''}><span class="pt" style="background:var(--verde)"></span>Verde</button>
+      <button type="button" class="a ${c==='a'?'on':''}" data-v="a" ${fut?'disabled':''}><span class="pt" style="background:var(--ambar)"></span>Amarillo</button>
+      <button type="button" class="r ${c==='r'?'on':''}" data-v="r" ${fut?'disabled':''}><span class="pt" style="background:var(--rojo)"></span>Rojo</button></div></div>${fut?'':notaDia(d)}`; }).join('')}</div>
+    <div class="msg">Marca todos los días (aunque sea con «—»).</div></div>`; };
+  return `<section class="diario"><h2><span>Mejor cada día, en el momento</span>Tu día a día</h2>
+    <p class="intro" style="margin-bottom:10px">El color de cada día en que hiciste tu sesión (si no tocaba o no la hiciste, «—») y, si quieres, cómo te sentiste. Se guarda en este móvil: así el domingo no tienes que acordarte.</p>
+    ${sems.map(caja).join('')}
+    <p class="leyenda"><b>Verde</b>: 3/10 o menos, no sube mientras lo haces y al día siguiente igual o mejor. <b>Amarillo</b>: algo más cargado al día siguiente, se pasa en menos de 32 h. <b>Rojo</b>: pasa de 3, sube mientras lo haces o dura más de 32 h.</p></section>`;
+}
 
 function bloqueSemana(l, n, total){
   const w=R.w[l], U=previa(l), k=l;
@@ -230,15 +245,6 @@ function bloqueSemana(l, n, total){
 
   <div class="q" id="b_medio_${k}"><span class="l">Tu dolor medio de esa semana</span>${escala('medio',w.medio)}
     <div class="extremos"><span>0 nada</span><span>10 el peor posible</span></div>${U&&U.medio!=null?`<div class="antes">${U.mismoEnvio?'La semana anterior':'La última vez'}: ${U.medio}</div>`:''}<div class="msg">Elige un número.</div></div>
-
-  <div class="q" id="b_dias_${k}"><span class="l">Día a día<span class="ayuda">El color de cada día en que hiciste tu sesión. Si no tocaba o no la hiciste, «—».</span></span>
-    <div class="dias">${DIAS.map((d,i)=>{ const f=mas(deIso(l),i), fut=f>HOY; return `<div class="dia"><b>${d}<small>${f.getDate()}</small></b><div class="chips" data-dia="${i}">
-      <button type="button" class="${w.dias[i]==='no'?'on':''}" data-v="no">—</button>
-      <button type="button" class="v ${w.dias[i]==='v'?'on':''}" data-v="v" ${fut?'disabled':''}><span class="pt" style="background:var(--verde)"></span>Verde</button>
-      <button type="button" class="a ${w.dias[i]==='a'?'on':''}" data-v="a" ${fut?'disabled':''}><span class="pt" style="background:var(--ambar)"></span>Amarillo</button>
-      <button type="button" class="r ${w.dias[i]==='r'?'on':''}" data-v="r" ${fut?'disabled':''}><span class="pt" style="background:var(--rojo)"></span>Rojo</button></div></div>${fut?'':notaDia(iso(f))}`; }).join('')}</div>
-    ${n===1?`<p class="leyenda"><b>Verde</b>: 3/10 o menos, no sube mientras lo haces y al día siguiente igual o mejor. <b>Amarillo</b>: algo más cargado al día siguiente, se pasa en menos de 32 h. <b>Rojo</b>: pasa de 3, sube mientras lo haces o dura más de 32 h.</p>`:''}
-    <div class="msg">Marca todos los días (aunque sea con «—»).</div></div>
 
   <div class="q" id="b_brote_${k}"><span class="l">¿Tuviste algún brote esa semana?</span>${chips('brote',['No','Sí'],w.brote)}
     <div class="${w.brote==='Sí'?'':'oculto'}" data-peor style="margin-top:12px"><span class="l" style="font-size:14.5px">¿Cuánto llegó a doler, en el peor momento?</span>${escala('peor',w.peor)}<div class="extremos"><span>0 nada</span><span>10 el peor posible</span></div></div>
@@ -300,10 +306,11 @@ function pintar(){
   <h1>Tu registro de la semana</h1>
   <p class="intro">Con esto veo si vamos bien o hay que cambiar algo en tu plantilla. No hay respuestas buenas ni malas: pon lo que ha pasado de verdad.</p>
   ${instal()}
-  ${tarjetaHoy()}
 
   <div class="q" id="b_nombre"><label class="l" for="nombre">Tu nombre</label>
     <input type="text" id="nombre" value="${esc(G.nombre)}" autocomplete="name"><div class="msg">Escribe tu nombre.</div></div>
+
+  ${diaADia()}
 
   <div class="q" id="b_sel"><span class="l">¿Qué semana registras?<span class="ayuda">Si se te pasó un domingo, marca también la otra: puedes mandarme dos semanas a la vez.</span></span>
     <div class="semanas">${SEMANAS.map(l=>{ const on=R.sel.includes(l), fut=futura(l); const nota = fut?'aún no':(enviada(l)?'✓ ya enviada':(l===ESTA?'esta semana':''));
@@ -368,6 +375,9 @@ function enlazar(){
     sec.querySelectorAll('[data-txt]').forEach(el=>el.oninput=()=>{ w[el.dataset.txt]=el.value; guardarR(); });
   });
   document.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>dictar(b));
+  document.querySelectorAll('[data-dd]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; const d=el.dataset.dd;
+    ponColor(d, b.dataset.v); el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    const l=iso(lunesDe(deIso(d))); if(R.w[l] && R.w[l].dias.every(Boolean)) quitarErr('dias_'+l); guardarR(); });
   const hoyC=document.querySelector('[data-hoy]'); if(hoyC) hoyC.onclick=e=>{ const b=e.target.closest('button'); if(!b) return;
     ponColor(HOYISO, b.dataset.v); guardarR(); const y=window.scrollY; pintar(); window.scrollTo(0,y); avisoHoy(); };
   document.querySelectorAll('[data-abrir]').forEach(b=>b.onclick=()=>{ const d=b.dataset.abrir; b.remove(); const c=document.querySelector(`[data-caja="${d}"]`); c.classList.remove('oculto'); c.querySelector('textarea').focus(); });

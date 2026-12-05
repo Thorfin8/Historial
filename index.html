@@ -142,6 +142,8 @@ const PASOS = [
    S('cicatriz_donde','¿Dónde está la cicatriz? Si te tira, te molesta o la notas sensible, cuéntamelo también',{tipo:'area',si:a=>a.operado==='Sí'&&a.cicatriz==='Sí'}),
    S('lesiones','¿Has tenido alguna lesión importante (fracturas, esguinces graves…)? ¿Cuál y cuándo?',{tipo:'area'}),
    S('golpe','¿Has tenido algún golpe o caída fuerte en los últimos meses?',{tipo:'radio',op:SINO}),
+   S('traumas','A lo largo de tu vida, aunque haga muchos años, ¿has tenido alguno de estos?',{tipo:'check',op:['Accidente de tráfico','Latigazo cervical','Caída fuerte de culo o golpe en el coxis o el sacro','Golpe fuerte en la cabeza o conmoción','Otra caída o golpe fuerte','Ninguno'],ayuda:'Aunque ya no te moleste, cuéntamelo: un golpe de hace años puede seguir influyendo en tu dolor de hoy.'}),
+   S('traumas_detalle','¿Cuándo fue y cómo quedaste? ¿Te dejó alguna molestia que te dure o que vuelva?',{tipo:'area',si:a=>(a.traumas||[]).some(x=>x!=='Ninguno')}),
    S('enfermo','¿Has estado enfermo hace poco, con fiebre o alguna infección?',{tipo:'radio',op:SINO}),
    S('otras_zonas','Además de la espalda, ¿te duele o te limita alguna otra zona del cuerpo? ¿Cuál?'),
  ]},

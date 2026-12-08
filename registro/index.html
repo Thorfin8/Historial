@@ -181,7 +181,9 @@ function semanasDelMes(){ // las semanas que tocan el mes de hoy + la anterior s
 const SEMANAS = semanasDelMes();
 const futura = l => l > ESTA;
 const enviada = l => !!G.hist[l];
-const DEFECTO = ((HOY.getDay()+6)%7)>=4 ? ESTA : iso(mas(lunesDe(HOY),-7)); // de viernes a domingo, esta; si no, la pasada
+const PASADA = iso(mas(lunesDe(HOY),-7));
+// de lunes a jueves, la pasada (si aún no se mandó); si no, esta. Una semana ya enviada nunca sale marcada (P-002, 08/12/2026)
+const DEFECTO = (((HOY.getDay()+6)%7)<4 && !G.hist[PASADA]) ? PASADA : ESTA;
 const HOYISO = iso(HOY);
 /* Diario: el color y una nota de cada día, guardados por fecha en este móvil (opcional; Victor, 01/12/2026) */
 (()=>{ const lim=iso(mas(HOY,-70)); Object.keys(G.diario).forEach(d=>{ if(d<lim) delete G.diario[d]; }); })();
@@ -191,7 +193,7 @@ const notaDe = d => (G.diario[d] && G.diario[d].t || '').trim();
 /* ===== Respuestas ===== */
 const nuevaSemana = () => ({p:[null,null,null], medio:null, peor:null, dias:[null,null,null,null,null,null,null], brote:null, fuera:'', pieza:null});
 let R = G.borrador && Array.isArray(G.borrador.sel) ? G.borrador : null;
-if (R) R.sel = R.sel.filter(l=>SEMANAS.includes(l) && !futura(l));
+if (R) R.sel = R.sel.filter(l=>SEMANAS.includes(l) && !futura(l) && !enviada(l)); // las ya enviadas salen solas del borrador
 if (!R || !R.sel.length) R = {sel:[DEFECTO], w:{}, comentario: R?R.comentario:''};
 R.sel.forEach(l=>{ if(!R.w[l]) R.w[l]=nuevaSemana(); R.w[l].p=R.w[l].p.map(v=>typeof v==='string'?v:null); });
 function delDiario(l){ const w=R.w[l]; if(!w) return; for(let i=0;i<7;i++){ const d=iso(mas(deIso(l),i)); if(!w.dias[i] && G.diario[d] && G.diario[d].c) w.dias[i]=G.diario[d].c; } }
@@ -359,7 +361,8 @@ function dictar(btn){
 function enlazar(){
   document.querySelectorAll('[data-semana]').forEach(b=>b.onclick=()=>{ const l=b.dataset.semana;
     if (R.sel.includes(l)) { if(R.sel.length>1) R.sel=R.sel.filter(x=>x!==l); }
-    else { if(R.sel.length>=MAX_SEMANAS){ alert('Como mucho, dos semanas a la vez. Quita una para marcar otra.'); return; } R.sel.push(l); if(!R.w[l]) R.w[l]=nuevaSemana(); delDiario(l); }
+    else { if(!enviada(l)) R.sel=R.sel.filter(x=>!enviada(x)); // al marcar una pendiente, la ya enviada se desmarca sola
+      if(R.sel.length>=MAX_SEMANAS){ alert('Como mucho, dos semanas a la vez. Quita una para marcar otra.'); return; } R.sel.push(l); if(!R.w[l]) R.w[l]=nuevaSemana(); delDiario(l); }
     guardarR(); const y=window.scrollY; pintar(); window.scrollTo(0,y); });
   document.querySelectorAll('section.bloque').forEach(sec=>{ const l=sec.dataset.sem, w=R.w[l];
     sec.querySelectorAll('[data-opc]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; w.p[+el.dataset.opc]=b.dataset.v;

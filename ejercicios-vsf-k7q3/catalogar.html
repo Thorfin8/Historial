@@ -70,7 +70,8 @@ input:focus,textarea:focus{outline:2px solid var(--azul);border-color:transparen
 @media (max-width:1000px){main{grid-template-columns:1fr}#lista{max-height:180px}.video{position:static}}
 #bEnv{background:#2E9E6A;border-color:#2E9E6A;font-weight:600}
 #sync{font-size:11px;opacity:.85}
-body.movil .mic,body.movil #bCsv,body.movil #bExp,body.movil .solo-pc{display:none}
+body.movil .mic{font-size:16px;padding:10px 16px;width:100%}
+body.movil #bCsv,body.movil #bExp,body.movil .solo-pc{display:none}
 body:not(.movil) .solo-movil{display:none}
 @media (max-width:700px){header{padding:8px 10px;gap:8px}header h1{font-size:15px}main{padding:8px;gap:10px}video{max-height:42vh}.ficha{padding:14px}
 .fila{grid-template-columns:1fr}textarea{min-height:80px;font-size:16px}input[type=text]{font-size:16px}.acciones{position:sticky;bottom:0;background:#fff;padding:8px 0;margin-top:10px}}
@@ -138,7 +139,7 @@ body:not(.movil) .solo-movil{display:none}
       <button id="bSaltar" title="No es un ejercicio o no sirve">No sirve / saltar</button>
       <button id="bSig" class="prin">Guardar y siguiente →</button>
     </div>
-    <div class="pista solo-movil">Para dictar: toca una casilla y pulsa el 🎤 del teclado del iPhone. Se guarda solo en el móvil a cada cambio, también sin cobertura. Al acabar el rato, pulsa <b>📤 Enviar a La Forja</b> y luego «Descargar»: llega al ordenador por iCloud.</div>
+    <div class="pista solo-movil">Para dictar: pulsa <b>🎤 Dictar</b> debajo de la casilla, habla y vuelve a pulsarlo para parar (o usa el 🎤 del teclado). Se guarda solo en el móvil a cada cambio, también sin cobertura. Al acabar el rato, pulsa <b>📤 Enviar a La Forja</b> y luego «Descargar»: llega al ordenador por iCloud.</div>
     <div class="pista solo-pc">Atajos: <span class="kbd">Ctrl + Intro</span> guardar y siguiente · <span class="kbd">Alt + ←</span> anterior · <span class="kbd">Alt + espacio</span> pausa.<br>
     Para no escribir: pon el cursor en una casilla y pulsa <span class="kbd">Windows + H</span> para dictar con la voz.<br>
     Se guarda solo en este navegador. Al acabar cada rato, pulsa <b>Guardar copia (JSON)</b> y dile a Julius que ya está.</div>
@@ -354,7 +355,7 @@ cargar(primero >= 0 ? primero : 0);
   let rec = null, activo = null;
   function parar(){ if (rec) rec.stop(); }
   function empezar(campo, btn){
-    if (!SR){ alert('El dictado funciona en Chrome o Edge. Alternativa: pulsa Windows + H dentro del campo.'); return; }
+    if (!SR){ alert(MODO==='movil' ? 'Este móvil no deja dictar desde la página. Activa Ajustes › General › Teclado › «Activar dictado» y usa el micro del teclado.' : 'El dictado funciona en Chrome o Edge. Alternativa: pulsa Windows + H dentro del campo.'); return; }
     if (activo === btn){ parar(); return; }
     parar();
     rec = new SR(); rec.lang = 'es-ES'; rec.continuous = true; rec.interimResults = false;
@@ -367,7 +368,7 @@ cargar(primero >= 0 ? primero : 0);
       }
     };
     rec.onend = () => { btn.classList.remove('on'); btn.textContent = '🎤 Dictar'; if (activo === btn){ activo = null; rec = null; } };
-    rec.onerror = ev => { if (ev.error === 'not-allowed') alert('Permite el micrófono en el candado de la barra de direcciones.'); };
+    rec.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') alert(MODO==='movil' ? 'Permite el micrófono: en Ajustes › Safari › Micrófono, «Permitir», y activa Ajustes › General › Teclado › «Activar dictado».' : 'Permite el micrófono en el candado de la barra de direcciones.'); };
     rec.start();
   }
   for (const id of ['gesto','intencion','errores','notas','nuevoNom','qEj']){

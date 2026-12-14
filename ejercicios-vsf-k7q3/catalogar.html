@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalogar ejercicios VSF</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Catalogar">
+<meta name="theme-color" content="#0E2652">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0E2652;--azul:#3A7AC4;--fondo:#F3F6FB;--borde:#D5DEEC;--texto:#1B2433;--suave:#5B6B82;--ok:#2E9E6A;--aviso:#D98A1C;--mal:#C8463D}
+*{box-sizing:border-box}
+body{margin:0;font-family:Poppins,Segoe UI,sans-serif;background:var(--fondo);color:var(--texto);font-size:14px}
+header{background:var(--navy);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:600}
+.barra{flex:1;min-width:220px}
+.barra .txt{font-size:12px;opacity:.85;margin-bottom:4px}
+.barra .fondo{height:10px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden}
+.barra .lleno{height:100%;background:linear-gradient(90deg,#3A7AC4,#6FB1FF);width:0;transition:width .4s}
+header button,header select{font-family:inherit;font-size:12px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;padding:6px 10px;cursor:pointer}
+header select option{color:#000}
+main{display:grid;grid-template-columns:220px minmax(280px,420px) 1fr;gap:16px;padding:16px;max-width:1500px;margin:0 auto}
+#lista{background:#fff;border:1px solid var(--borde);border-radius:12px;overflow:auto;max-height:calc(100vh - 100px)}
+#lista div{padding:6px 10px;border-bottom:1px solid #EEF2F8;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:12px}
+#lista div:hover{background:#EEF4FC}
+#lista div.act{background:#DCE9FA;font-weight:600}
+.punto{width:9px;height:9px;border-radius:50%;background:#C9D3E3;flex:none}
+.punto.hecho{background:var(--ok)}.punto.saltado{background:var(--suave)}.punto.medio{background:var(--aviso)}
+#lista .cod{color:var(--suave);margin-left:auto;font-size:11px}
+.video{background:#000;border-radius:12px;overflow:hidden;position:sticky;top:16px;align-self:start}
+video{width:100%;max-height:calc(100vh - 170px);display:block;background:#000}
+.vbar{display:flex;gap:6px;padding:8px;background:#111;flex-wrap:wrap;align-items:center}
+.vbar button{font-family:inherit;font-size:12px;background:#2A2F38;color:#fff;border:0;border-radius:6px;padding:5px 9px;cursor:pointer}
+.vbar button.on{background:var(--azul)}
+.vbar span{color:#AAB4C3;font-size:11px;margin-left:auto}
+.ficha{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:18px 20px}
+.ficha h2{margin:0 0 2px;font-size:18px;color:var(--navy)}
+.sub{color:var(--suave);font-size:12px;margin-bottom:14px}
+label.t{display:block;font-weight:600;font-size:13px;margin:14px 0 6px;color:var(--navy)}
+label.t small{font-weight:400;color:var(--suave)}
+input[type=text],textarea{width:100%;font-family:inherit;font-size:14px;border:1px solid var(--borde);border-radius:8px;padding:8px 10px;background:#FBFCFE}
+textarea{min-height:58px;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--azul);border-color:transparent}
+.busca{position:relative}
+#sug{position:absolute;z-index:5;left:0;right:0;top:100%;background:#fff;border:1px solid var(--borde);border-radius:8px;max-height:280px;overflow:auto;box-shadow:0 8px 24px rgba(14,38,82,.15);display:none}
+#sug div{padding:7px 10px;cursor:pointer;border-bottom:1px solid #F0F3F8}
+#sug div:hover,#sug div.sel{background:#EEF4FC}
+#sug b{color:var(--azul);margin-right:6px}
+#sug small{display:block;color:var(--suave)}
+.elegido{margin-top:8px;padding:10px 12px;background:#EEF4FC;border-radius:8px;font-size:12.5px;display:none}
+.elegido b{color:var(--navy)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--borde);background:#fff;border-radius:20px;padding:6px 12px;cursor:pointer;font-family:inherit;font-size:13px}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.fila{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.comp{font-size:11.5px;color:var(--aviso);margin-top:4px;display:none}
+.nombre{margin-top:16px;padding:10px 12px;border:1px dashed var(--azul);border-radius:8px;font-family:Consolas,monospace;font-size:12.5px;color:var(--navy);word-break:break-all}
+.acciones{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.acciones button{font-family:inherit;font-size:14px;border-radius:10px;padding:10px 16px;cursor:pointer;border:1px solid var(--borde);background:#fff}
+.acciones .prin{background:var(--azul);color:#fff;border-color:var(--azul);font-weight:600;flex:1}
+.pista{font-size:11.5px;color:var(--suave);margin-top:10px;line-height:1.5}
+.kbd{font-family:Consolas,monospace;background:#EEF2F8;border-radius:4px;padding:1px 5px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--navy);color:#fff;padding:12px 22px;border-radius:12px;font-weight:600;transition:transform .35s;z-index:10}
+#toast.ver{transform:translateX(-50%) translateY(0)}
+.hidden{display:none}
+@media (max-width:1000px){main{grid-template-columns:1fr}#lista{max-height:180px}.video{position:static}}
+#bEnv{background:#2E9E6A;border-color:#2E9E6A;font-weight:600}
+#sync{font-size:11px;opacity:.85}
+body.movil .mic,body.movil #bCsv,body.movil #bExp,body.movil .solo-pc{display:none}
+body:not(.movil) .solo-movil{display:none}
+@media (max-width:700px){header{padding:8px 10px;gap:8px}header h1{font-size:15px}main{padding:8px;gap:10px}video{max-height:42vh}.ficha{padding:14px}
+.fila{grid-template-columns:1fr}textarea{min-height:80px;font-size:16px}input[type=text]{font-size:16px}.acciones{position:sticky;bottom:0;background:#fff;padding:8px 0;margin-top:10px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Catalogar ejercicios</h1>
+  <div class="barra"><div class="txt" id="progTxt"></div><div class="fondo"><div class="lleno" id="progBar"></div></div></div>
+  <select id="filtro"><option value="todos">Todos</option><option value="pend">Solo pendientes</option></select>
+  <button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><span id="sync"></span>
+  <button id="bExp" title="Descarga una copia para Julius">Guardar copia (JSON)</button>
+  <button id="bCsv">Descargar para Excel (CSV)</button>
+  <button id="bImp">Recuperar copia</button><input type="file" id="fImp" accept=".json" class="hidden">
+</header>
+<main>
+  <div id="lista"></div>
+  <div class="video">
+    <video id="vid" controls loop muted playsinline></video>
+    <div class="vbar">
+      <button data-v="0.5">0,5×</button><button data-v="1" class="on">1×</button><button data-v="1.5">1,5×</button><button data-v="2">2×</button>
+      <button id="bSon">🔇 Sonido</button>
+      <span id="vInfo"></span>
+    </div>
+  </div>
+  <div class="ficha">
+    <h2 id="titulo"></h2>
+    <div class="sub" id="subt"></div>
+
+    <label class="t">1 · ¿Qué ejercicio es? <small>escribe parte del nombre o el código</small></label>
+    <div class="busca">
+      <input type="text" id="qEj" placeholder="p. ej. puente, gato, 17.03…" autocomplete="off">
+      <div id="sug"></div>
+    </div>
+    <div class="elegido" id="elegido"></div>
+    <div id="nuevoBox" class="hidden">
+      <label class="t">Nombre del ejercicio nuevo <small>no está en el Excel</small></label>
+      <input type="text" id="nuevoNom" placeholder="p. ej. bisagra con balón desde el suelo">
+    </div>
+
+    <label class="t">2 · Qué hago exactamente <small>el gesto, paso a paso</small></label>
+    <textarea id="gesto" data-nivel="ej"></textarea>
+    <label class="t">3 · Intención <small>para qué sirve y qué debe notar el paciente</small></label>
+    <textarea id="intencion" data-nivel="ej"></textarea>
+    <label class="t">4 · Errores frecuentes y claves</label>
+    <textarea id="errores" data-nivel="ej"></textarea>
+    <div class="comp" id="comp"></div>
+
+    <div class="fila">
+      <div><label class="t">Plano</label><div class="chips" data-campo="plano"><button class="chip" data-v="frente">Frente</button><button class="chip" data-v="lado">Lado</button><button class="chip" data-v="diagonal">Diagonal</button></div></div>
+      <div><label class="t">La toma es…</label><div class="chips" data-campo="calidad"><button class="chip" data-v="buena">Buena</button><button class="chip" data-v="regular">Regular</button><button class="chip" data-v="mala">Mala</button></div></div>
+    </div>
+    <div class="fila">
+      <div><label class="t">Vale para</label><div class="chips" data-campo="vale" data-multi="1"><button class="chip" data-v="app">App</button><button class="chip" data-v="contenido">Contenido</button></div></div>
+      <div><label class="t">¿Enseña un error a propósito?</label><div class="chips" data-campo="error"><button class="chip" data-v="no">No</button><button class="chip" data-v="si">Sí</button></div></div>
+    </div>
+    <label class="t">Tramo útil <small>dale a los botones mientras se ve el vídeo (opcional)</small></label>
+    <div class="chips"><button class="chip" id="bIni">Marcar inicio</button><button class="chip" id="bFin">Marcar fin</button><span id="tramo" style="align-self:center;color:var(--suave);font-size:12px"></span></div>
+    <label class="t">Notas <small>opcional</small></label>
+    <input type="text" id="notas">
+
+    <div class="nombre" id="nombre"></div>
+    <div class="acciones">
+      <button id="bAnt">← Anterior</button>
+      <button id="bSaltar" title="No es un ejercicio o no sirve">No sirve / saltar</button>
+      <button id="bSig" class="prin">Guardar y siguiente →</button>
+    </div>
+    <div class="pista solo-movil">Para dictar: toca una casilla y pulsa el 🎤 del teclado del iPhone. Se guarda solo en el móvil a cada cambio, también sin cobertura. Al acabar el rato, pulsa <b>📤 Enviar a La Forja</b> y luego «Descargar»: llega al ordenador por iCloud.</div>
+    <div class="pista solo-pc">Atajos: <span class="kbd">Ctrl + Intro</span> guardar y siguiente · <span class="kbd">Alt + ←</span> anterior · <span class="kbd">Alt + espacio</span> pausa.<br>
+    Para no escribir: pon el cursor en una casilla y pulsa <span class="kbd">Windows + H</span> para dictar con la voz.<br>
+    Se guarda solo en este navegador. Al acabar cada rato, pulsa <b>Guardar copia (JSON)</b> y dile a Julius que ya está.</div>
+  </div>
+</main>
+<div id="toast"></div>
+<script src="ejercicios.js"></script>
+<script src="clips.js"></script>
+<script>
+const CLAVE = 'vsf_catalogo_v1';
+let D = {clips:{}, ej:{}, tiempos:[]};
+try { const g = JSON.parse(localStorage.getItem(CLAVE)); if (g && g.clips) D = Object.assign(D, g); } catch(e) {}
+const $ = id => document.getElementById(id);
+const EJ = Object.fromEntries(EJERCICIOS.map(e => [e.cod, e]));
+let idx = 0, vista = CLIPS.map((c,i)=>i), tIni = Date.now(), selSug = 0;
+
+const slug = s => (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const POS = {'Supino':'supino','Prono':'prono','Lateral tumbado':'lateral','Cuadrupedia':'cuadrupedia','Sentado':'sentado','Sentado sobre talones':'talones','Caballero':'caballero','Bipedestación':'de-pie','En agua':'agua'};
+// ☁️ Móvil y La Forja (Victor, 14/12/2026): cada clip y cada ejercicio llevan «t» (cuándo se tocó); al juntar gana lo más reciente.
+const MODO = /github\.io$/.test(location.hostname) ? 'movil' : (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'forja' : 'archivo');
+if (MODO === 'movil') document.body.classList.add('movil');
+const huella = o => { const c = Object.assign({}, o); delete c.t; return JSON.stringify(c); };
+let SNAP = {};
+function foto(){ SNAP = {}; for (const g of ['clips','ej']) for (const k in D[g]) SNAP[g+'|'+k] = huella(D[g][k]); }
+function sellar(){ const now = Date.now(); for (const g of ['clips','ej']) for (const k in D[g]){ const h = huella(D[g][k]); if (SNAP[g+'|'+k] !== h){ D[g][k].t = now; SNAP[g+'|'+k] = h; } } }
+function juntar(B){ let n = 0; for (const g of ['clips','ej']) for (const k in (B[g]||{})){ const v = B[g][k], a = D[g][k];
+  if (!a || (v.t||0) > (a.t||0)){ if (JSON.stringify(a) !== JSON.stringify(v)){ D[g][k] = v; n++; } } }
+  if ((B.tiempos||[]).length > D.tiempos.length) D.tiempos = B.tiempos; return n; }
+let tSubir = null;
+function guardar(){ sellar(); try{ localStorage.setItem(CLAVE, JSON.stringify(D)); }catch(e){}
+  if (MODO === 'forja'){ clearTimeout(tSubir); tSubir = setTimeout(subir, 1200); }
+  if (MODO === 'movil') pendientesEnvio(); }
+function subir(){ fetch('/api/catalogo', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({datos:D})})
+  .then(r => r.json()).then(j => { $('sync').textContent = '✓ guardado en La Forja'; }).catch(() => { $('sync').textContent = '⚠ sin conexión con La Forja'; }); }
+function pendientesEnvio(){ const ult = +(localStorage.getItem(CLAVE+'_enviado')||0); let n = 0;
+  for (const g of ['clips','ej']) for (const k in D[g]) if ((D[g][k].t||0) > ult) n++;
+  $('bEnv').textContent = n ? `📤 Enviar a La Forja (${n})` : '📤 Enviado ✓'; }
+function reg(c){ return D.clips[c.id] || (D.clips[c.id] = {}); }
+function claveEj(r){ return r.cod ? r.cod : (r.nuevo ? 'NUEVO:' + slug(r.nuevo) : null); }
+function estado(c){ const r = D.clips[c.id]; if(!r) return ''; if(r.saltado) return 'saltado'; if(r.hecho) return 'hecho'; return (r.cod||r.nuevo) ? 'medio' : ''; }
+
+function nombreArchivo(c, r){
+  if(!(r.cod || r.nuevo)) return 'Elige el ejercicio para ver el nombre del archivo';
+  const e = r.cod ? EJ[r.cod] : null;
+  const cod = r.cod || 'NUEVO';
+  const nom = slug(e ? (e.corto || e.nombre) : r.nuevo).split('-').slice(0,4).join('-');
+  const pos = e ? (POS[e.pos] || slug(e.pos)) : 'pos';
+  const mat = e ? slug(e.mat || 'sin-material') : 'material';
+  const plano = r.plano || 'plano';
+  let n = 1;
+  for (const o of CLIPS){ if (o.id === c.id) break; const q = D.clips[o.id]; if (q && !q.saltado && claveEj(q) === claveEj(r) && (q.plano||'') === (r.plano||'')) n++; }
+  return `${cod}_${nom}_${pos}_${mat}_${plano}_t${n}${r.error==='si'?'_ERROR':''}.mp4`;
+}
+
+function pintarLista(){
+  const f = $('filtro').value;
+  vista = CLIPS.map((c,i)=>i).filter(i => f==='todos' || (f==='pend' ? !['hecho','saltado'].includes(estado(CLIPS[i])) : CLIPS[i].tanda===f));
+  $('lista').innerHTML = vista.map(i => { const c = CLIPS[i], r = D.clips[c.id]||{};
+    return `<div data-i="${i}" class="${i===idx?'act':''}"><span class="punto ${estado(c)}"></span>${c.tanda.replace('Tanda ','T')} · ${c.img.replace(/\.mov$/i,'')}<span class="cod">${r.cod|| (r.nuevo?'nuevo':'')}</span></div>`; }).join('');
+  const a = $('lista').querySelector('.act'); if (a) a.scrollIntoView({block:'nearest'});
+}
+function progreso(){
+  const h = CLIPS.filter(c => ['hecho','saltado'].includes(estado(c))).length, tot = CLIPS.length;
+  let txt = `${h} de ${tot} clips catalogados · ${Math.round(h/tot*100)} %`;
+  const t = D.tiempos.slice(-15); if (t.length >= 3){ const m = t.reduce((a,b)=>a+b,0)/t.length; const resto = Math.round(m*(tot-h)/60); txt += ` · te quedan unos ${resto >= 60 ? Math.floor(resto/60)+' h '+(resto%60)+' min' : resto+' min'} a tu ritmo`; }
+  $('progTxt').textContent = txt; $('progBar').style.width = (h/tot*100)+'%';
+}
+function mostrarEj(r){
+  const box = $('elegido');
+  if (r.cod && EJ[r.cod]){ const e = EJ[r.cod]; box.style.display='block';
+    box.innerHTML = `<b>${e.cod} · ${e.nombre}</b><br>${e.obj} · ${e.pos} · ${e.mat}${e.gesto?'<br><i>En el Excel: '+e.gesto+'</i>':''}<br><a href="#" id="quitarEj">cambiar</a>`;
+    $('quitarEj').onclick = ev => { ev.preventDefault(); r.cod=null; guardar(); cargar(idx, true); };
+    $('qEj').value = ''; $('nuevoBox').classList.add('hidden');
+  } else if (r.nuevo){ box.style.display='block'; box.innerHTML = `<b>Ejercicio nuevo</b> (no está en el Excel) <a href="#" id="quitarEj">cambiar</a>`; $('quitarEj').onclick = ev => { ev.preventDefault(); r.nuevo=null; guardar(); cargar(idx, true); }; $('nuevoBox').classList.remove('hidden'); $('nuevoNom').value = r.nuevo; }
+  else { box.style.display='none'; $('nuevoBox').classList.add('hidden'); }
+  // textos a nivel de ejercicio (compartidos entre clips del mismo ejercicio)
+  const k = claveEj(r), ej = k ? (D.ej[k]||{}) : {};
+  for (const id of ['gesto','intencion','errores']) $(id).value = k ? (ej[id]||'') : (r['_'+id]||'');
+  const otros = k ? CLIPS.filter(o => o.id !== CLIPS[idx].id && D.clips[o.id] && claveEj(D.clips[o.id]) === k).length : 0;
+  $('comp').style.display = otros ? 'block' : 'none';
+  $('comp').textContent = otros ? `Estos tres textos son del ejercicio y se comparten con ${otros} clip${otros>1?'s':''} más del mismo ejercicio.` : '';
+  $('nombre').textContent = nombreArchivo(CLIPS[idx], r);
+}
+function cargar(i, sinVideo){
+  idx = i; const c = CLIPS[i], r = reg(c);
+  if (!sinVideo){ $('vid').src = c.preview; $('vid').playbackRate = velocidad; $('vid').play().catch(()=>{}); tIni = Date.now(); }
+  $('titulo').textContent = `${c.img.replace(/\.mov$/i,'')}`;
+  $('subt').textContent = `${c.carpeta} · ${c.dur} s · clip ${i+1} de ${CLIPS.length}`;
+  document.querySelectorAll('.chips[data-campo]').forEach(g => { const v = r[g.dataset.campo]; g.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', g.dataset.multi ? (v||[]).includes(b.dataset.v) : v===b.dataset.v)); });
+  $('notas').value = r.notas||''; pintarTramo(r); mostrarEj(r); pintarLista(); progreso();
+  if (!r.cod && !r.nuevo) setTimeout(()=>$('qEj').focus(), 50);
+}
+function pintarTramo(r){ $('tramo').textContent = (r.desde!=null||r.hasta!=null) ? `desde ${r.desde??'—'} s hasta ${r.hasta??'—'} s` : ''; }
+
+// buscador de ejercicios
+function buscar(){
+  const q = slug($('qEj').value).replace(/-/g,' ').trim(); const s = $('sug');
+  if (!q){ s.style.display='none'; return; }
+  const pal = q.split(' ');
+  const res = EJERCICIOS.filter(e => { const t = slug(e.cod+' '+e.nombre+' '+e.corto+' '+e.obj+' '+e.pos+' '+e.mat).replace(/-/g,' ') + ' ' + e.cod; return pal.every(p => t.includes(p)); }).slice(0,30);
+  selSug = 0;
+  s.innerHTML = res.map((e,j) => `<div data-c="${e.cod}" class="${j===0?'sel':''}"><b>${e.cod}</b>${e.nombre}<small>${e.obj} · ${e.pos} · ${e.mat}</small></div>`).join('') +
+    `<div data-c="__nuevo"><b>+</b>No está: crear «${$('qEj').value}» como ejercicio nuevo</div>`;
+  s.style.display='block';
+}
+function elegir(cod){
+  const r = reg(CLIPS[idx]); $('sug').style.display='none';
+  // si había textos escritos sin ejercicio, se pasan al ejercicio elegido
+  const prev = {gesto:$('gesto').value,intencion:$('intencion').value,errores:$('errores').value};
+  if (cod === '__nuevo'){ r.cod=null; r.nuevo=$('qEj').value.trim(); } else { r.cod=cod; r.nuevo=null; }
+  const k = claveEj(r); D.ej[k] = D.ej[k] || {};
+  for (const f in prev) if (prev[f] && !D.ej[k][f]) D.ej[k][f] = prev[f];
+  guardar(); mostrarEj(r); pintarLista();
+  $('gesto').focus();
+}
+$('qEj').addEventListener('input', buscar);
+$('qEj').addEventListener('keydown', e => { const it = [...$('sug').children]; if(!it.length) return;
+  if (e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); it[selSug].classList.remove('sel'); selSug = (selSug + (e.key==='ArrowDown'?1:-1) + it.length) % it.length; it[selSug].classList.add('sel'); it[selSug].scrollIntoView({block:'nearest'}); }
+  if (e.key==='Enter'){ e.preventDefault(); elegir(it[selSug].dataset.c); } });
+$('sug').addEventListener('mousedown', e => { const d = e.target.closest('[data-c]'); if (d) elegir(d.dataset.c); });
+document.addEventListener('click', e => { if (!e.target.closest('.busca')) $('sug').style.display='none'; });
+$('nuevoNom').addEventListener('input', e => { const r = reg(CLIPS[idx]); const ant = claveEj(r); r.nuevo = e.target.value; const k = claveEj(r); if (ant && k && ant!==k){ D.ej[k] = D.ej[ant]||{}; } guardar(); $('nombre').textContent = nombreArchivo(CLIPS[idx], r); });
+
+// textos
+for (const id of ['gesto','intencion','errores']) $(id).addEventListener('input', e => { const r = reg(CLIPS[idx]); const k = claveEj(r);
+  if (k){ (D.ej[k] = D.ej[k]||{})[id] = e.target.value; } else r['_'+id] = e.target.value; guardar(); });
+$('notas').addEventListener('input', e => { reg(CLIPS[idx]).notas = e.target.value; guardar(); });
+
+// chips
+document.querySelectorAll('.chips[data-campo]').forEach(g => g.addEventListener('click', e => { const b = e.target.closest('.chip'); if(!b) return;
+  const r = reg(CLIPS[idx]), f = g.dataset.campo;
+  if (g.dataset.multi){ const v = new Set(r[f]||[]); v.has(b.dataset.v) ? v.delete(b.dataset.v) : v.add(b.dataset.v); r[f] = [...v]; b.classList.toggle('on'); }
+  else { r[f] = r[f]===b.dataset.v ? null : b.dataset.v; g.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x.dataset.v===r[f])); }
+  guardar(); $('nombre').textContent = nombreArchivo(CLIPS[idx], r); }));
+$('bIni').onclick = () => { const r = reg(CLIPS[idx]); r.desde = +$('vid').currentTime.toFixed(1); guardar(); pintarTramo(r); };
+$('bFin').onclick = () => { const r = reg(CLIPS[idx]); r.hasta = +$('vid').currentTime.toFixed(1); guardar(); pintarTramo(r); };
+
+// vídeo
+let velocidad = 1;
+document.querySelectorAll('.vbar [data-v]').forEach(b => b.onclick = () => { velocidad = +b.dataset.v; $('vid').playbackRate = velocidad; document.querySelectorAll('.vbar [data-v]').forEach(x => x.classList.toggle('on', x===b)); });
+$('bSon').onclick = () => { const v = $('vid'); v.muted = !v.muted; $('bSon').textContent = v.muted ? '🔇 Sonido' : '🔊 Sonido'; };
+$('vid').addEventListener('timeupdate', () => { $('vInfo').textContent = $('vid').currentTime.toFixed(1) + ' s'; });
+
+// navegación
+function toast(t){ $('toast').textContent = t; $('toast').classList.add('ver'); setTimeout(()=>$('toast').classList.remove('ver'), 2600); }
+function siguiente(marca){
+  const c = CLIPS[idx], r = reg(c);
+  if (marca === 'saltado'){ r.saltado = true; r.hecho = false; }
+  else { if (!r.cod && !r.nuevo){ toast('Falta elegir el ejercicio'); $('qEj').focus(); return; } r.hecho = true; r.saltado = false; }
+  const seg = (Date.now() - tIni)/1000; if (seg > 5 && seg < 900) D.tiempos.push(seg);
+  guardar();
+  const h = CLIPS.filter(o => ['hecho','saltado'].includes(estado(o))).length;
+  if (h === CLIPS.length) toast('¡Biblioteca completa! Guarda la copia y avisa a Julius 🎉');
+  else if (h % 10 === 0) toast(`¡${h} clips! Te quedan ${CLIPS.length - h}. Buen momento para guardar la copia.`);
+  // siguiente pendiente en la vista
+  const pos = vista.indexOf(idx);
+  let nxt = vista.slice(pos+1).find(i => !['hecho','saltado'].includes(estado(CLIPS[i])));
+  if (nxt === undefined) nxt = vista.find(i => !['hecho','saltado'].includes(estado(CLIPS[i])));
+  cargar(nxt !== undefined ? nxt : Math.min(idx+1, CLIPS.length-1));
+}
+$('bSig').onclick = () => siguiente('hecho');
+$('bSaltar').onclick = () => siguiente('saltado');
+$('bAnt').onclick = () => { const p = vista.indexOf(idx); cargar(p > 0 ? vista[p-1] : idx); };
+$('lista').addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) cargar(+d.dataset.i); });
+$('filtro').onchange = pintarLista;
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Enter'){ e.preventDefault(); siguiente('hecho'); }
+  if (e.altKey && e.key === 'ArrowLeft'){ e.preventDefault(); $('bAnt').click(); }
+  if (e.altKey && e.key === ' '){ e.preventDefault(); const v = $('vid'); v.paused ? v.play() : v.pause(); }
+});
+
+// exportar / importar
+function bajar(nombre, texto, tipo){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], {type:tipo})); a.download = nombre; a.click(); }
+function filas(){ return CLIPS.map(c => { const r = D.clips[c.id]||{}, k = claveEj(r), ej = (k && D.ej[k]) || {}, e = r.cod ? EJ[r.cod] : null;
+  return {id:c.id, carpeta:c.carpeta, original:c.img, estado: r.saltado?'no sirve':(r.hecho?'hecho':'pendiente'), codigo:r.cod||(r.nuevo?'NUEVO':''), ejercicio: e?e.nombre:(r.nuevo||''),
+    archivo_nuevo: (r.cod||r.nuevo) && !r.saltado ? nombreArchivo(c, r) : '', que_hago: ej.gesto||r._gesto||'', intencion: ej.intencion||r._intencion||'', errores: ej.errores||r._errores||'',
+    plano:r.plano||'', calidad:r.calidad||'', app:(r.vale||[]).includes('app')?'sí':'', contenido:(r.vale||[]).includes('contenido')?'sí':'', ensena_error:r.error==='si'?'sí':'', desde:r.desde??'', hasta:r.hasta??'', notas:r.notas||''}; }); }
+const hoy = () => new Date().toISOString().slice(0,10);
+$('bExp').onclick = () => { bajar(`catalogo_ejercicios_${hoy()}.json`, JSON.stringify({guardado:new Date().toISOString(), datos:D, filas:filas()}, null, 1), 'application/json'); toast('Copia descargada en tu carpeta de Descargas'); };
+$('bCsv').onclick = () => { const f = filas(), cab = Object.keys(f[0]); const esc = v => '"' + String(v).replace(/"/g,'""') + '"';
+  bajar(`catalogo_ejercicios_${hoy()}.csv`, '﻿' + [cab.join(';'), ...f.map(x => cab.map(k => esc(x[k])).join(';'))].join('\r\n'), 'text/csv'); };
+$('bImp').onclick = () => $('fImp').click();
+$('fImp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const j = JSON.parse(t); D = Object.assign({clips:{},ej:{},tiempos:[]}, j.datos||j); guardar(); cargar(idx); toast('Copia recuperada'); } catch(err){ toast('Ese archivo no es una copia válida'); } }); };
+
+// tandas en el filtro (salen solas al añadir carpetas nuevas)
+[...new Set(CLIPS.map(c => c.tanda))].forEach(t => { const o = document.createElement('option'); o.value = o.textContent = t; $('filtro').appendChild(o); });
+// arrancar: juntar con lo de La Forja (ordenador) o con el estado publicado (móvil)
+foto();
+function rearrancar(){ foto(); try{ localStorage.setItem(CLAVE, JSON.stringify(D)); }catch(e){} cargar(idx, true); }
+if (MODO === 'forja') fetch('/api/catalogo').then(r => r.json()).then(j => { if (j.ok){ if (juntar(j.datos)) rearrancar(); subir(); } }).catch(()=>{});
+if (MODO === 'movil'){
+  fetch('estado.json', {cache:'no-store'}).then(r => r.json()).then(E => { let n = 0;
+    for (const k in E) if (!D.clips[k]){ D.clips[k] = E[k]; n++; } if (n) rearrancar(); }).catch(()=>{});
+  pendientesEnvio();
+  $('bEnv').onclick = () => { const ahora = new Date(), s = ahora.toISOString().slice(0,16).replace(/[-:T]/g,'');
+    const txt = JSON.stringify({origen:'movil', guardado: ahora.toISOString(), datos: D});
+    const nombre = `catalogo_movil_${s}.json`, f = new File([txt], nombre, {type:'application/json'});
+    const hecho = () => { localStorage.setItem(CLAVE+'_enviado', String(Date.now())); pendientesEnvio(); toast('Listo: llegará a La Forja por iCloud'); };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); hecho(); };
+}
+// arrancar en el primer pendiente
+const primero = CLIPS.findIndex(c => !['hecho','saltado'].includes(estado(c)));
+cargar(primero >= 0 ? primero : 0);
+
+// 🎤 Dictado por voz (Victor, 17/11/2026): botón junto a cada campo de texto. Gratis (reconocimiento del navegador, Chrome o Edge).
+(function(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const st = document.createElement('style');
+  st.textContent = '.mic{margin:4px 0 8px;padding:4px 10px;border:1px solid var(--borde);border-radius:8px;background:#fff;cursor:pointer;font-size:13px}.mic.on{background:var(--mal);color:#fff;border-color:var(--mal)}';
+  document.head.appendChild(st);
+  let rec = null, activo = null;
+  function parar(){ if (rec) rec.stop(); }
+  function empezar(campo, btn){
+    if (!SR){ alert('El dictado funciona en Chrome o Edge. Alternativa: pulsa Windows + H dentro del campo.'); return; }
+    if (activo === btn){ parar(); return; }
+    parar();
+    rec = new SR(); rec.lang = 'es-ES'; rec.continuous = true; rec.interimResults = false;
+    activo = btn; btn.classList.add('on'); btn.textContent = '⏺ Escuchando… (pulsa para parar)';
+    rec.onresult = e => {
+      for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal){
+        const t = e.results[i][0].transcript.trim();
+        campo.value = (campo.value ? campo.value.replace(/\s*$/,'') + ' ' : '') + t;
+        campo.dispatchEvent(new Event('input', {bubbles:true}));
+      }
+    };
+    rec.onend = () => { btn.classList.remove('on'); btn.textContent = '🎤 Dictar'; if (activo === btn){ activo = null; rec = null; } };
+    rec.onerror = ev => { if (ev.error === 'not-allowed') alert('Permite el micrófono en el candado de la barra de direcciones.'); };
+    rec.start();
+  }
+  for (const id of ['gesto','intencion','errores','notas','nuevoNom','qEj']){
+    const campo = $(id); if (!campo) continue;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mic'; b.textContent = '🎤 Dictar';
+    b.onclick = () => empezar(campo, b);
+    campo.insertAdjacentElement('afterend', b);
+  }
+  // al cambiar de clip, se para el dictado
+  for (const id of ['bSig','bAnt','bSaltar']) { const x = $(id); if (x) x.addEventListener('click', parar, true); }
+})();
+</script>
+</body>
+</html>

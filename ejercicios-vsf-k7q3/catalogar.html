@@ -73,6 +73,14 @@ input:focus,textarea:focus{outline:2px solid var(--azul);border-color:transparen
 body.movil .mic{font-size:16px;padding:10px 16px;width:100%}
 body.movil #bCsv,body.movil #bExp,body.movil .solo-pc{display:none}
 body:not(.movil) .solo-movil{display:none}
+body.movil .ficha>*:not(h2):not(.sub):not(#grab):not(.acciones):not(.pista){display:none}
+#grab{margin:10px 0 4px}
+#bGrab{width:100%;font-family:inherit;font-size:20px;font-weight:700;padding:22px;border-radius:16px;border:0;background:#C8463D;color:#fff}
+#bGrab.on{background:#0E2652;animation:lat 1.2s infinite}
+@keyframes lat{50%{opacity:.75}}
+#grabInfo{font-size:13px;color:var(--suave);margin:10px 0 6px;text-align:center}
+#grabAud{width:100%;display:none}
+#bBorrar{display:none;margin:8px auto 0;font-family:inherit;font-size:13px;background:none;border:0;color:var(--mal);text-decoration:underline}
 @media (max-width:700px){header{padding:8px 10px;gap:8px}header h1{font-size:15px}main{padding:8px;gap:10px}video{max-height:42vh}.ficha{padding:14px}
 .fila{grid-template-columns:1fr}textarea{min-height:80px;font-size:16px}input[type=text]{font-size:16px}.acciones{position:sticky;bottom:0;background:#fff;padding:8px 0;margin-top:10px}}
 </style>
@@ -134,12 +142,18 @@ body:not(.movil) .solo-movil{display:none}
     <input type="text" id="notas">
 
     <div class="nombre" id="nombre"></div>
+    <div id="grab" class="solo-movil">
+      <button id="bGrab" type="button">🎙 Grabar</button>
+      <div id="grabInfo">Di de un tirón: qué ejercicio es, qué haces exactamente, la intención, los errores y claves, y si la toma vale (app, contenido, buena o mala).</div>
+      <audio id="grabAud" controls playsinline></audio>
+      <button id="bBorrar" type="button">Borrar y volver a grabar</button>
+    </div>
     <div class="acciones">
       <button id="bAnt">← Anterior</button>
       <button id="bSaltar" title="No es un ejercicio o no sirve">No sirve / saltar</button>
       <button id="bSig" class="prin">Guardar y siguiente →</button>
     </div>
-    <div class="pista solo-movil">Para dictar: pulsa <b>🎤 Dictar</b> debajo de la casilla, habla y vuelve a pulsarlo para parar (o usa el 🎤 del teclado). Se guarda solo en el móvil a cada cambio, también sin cobertura. Al acabar el rato, pulsa <b>📤 Enviar a La Forja</b> y luego «Descargar»: llega al ordenador por iCloud.</div>
+    <div class="pista solo-movil">Pulsa <b>🎙 Grabar</b>, habla y vuelve a pulsarlo para parar. El audio se guarda en el móvil, también sin cobertura. Al acabar el rato, pulsa <b>📤 Enviar a La Forja</b> y «Descargar»: Julius lo transcribe y lo reparte en las casillas. Se guarda solo en el móvil a cada cambio, también sin cobertura. Al acabar el rato, pulsa <b>📤 Enviar a La Forja</b> y luego «Descargar»: llega al ordenador por iCloud.</div>
     <div class="pista solo-pc">Atajos: <span class="kbd">Ctrl + Intro</span> guardar y siguiente · <span class="kbd">Alt + ←</span> anterior · <span class="kbd">Alt + espacio</span> pausa.<br>
     Para no escribir: pon el cursor en una casilla y pulsa <span class="kbd">Windows + H</span> para dictar con la voz.<br>
     Se guarda solo en este navegador. Al acabar cada rato, pulsa <b>Guardar copia (JSON)</b> y dile a Julius que ya está.</div>
@@ -230,6 +244,7 @@ function cargar(i, sinVideo){
   $('subt').textContent = `${c.carpeta} · ${c.dur} s · clip ${i+1} de ${CLIPS.length}`;
   document.querySelectorAll('.chips[data-campo]').forEach(g => { const v = r[g.dataset.campo]; g.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', g.dataset.multi ? (v||[]).includes(b.dataset.v) : v===b.dataset.v)); });
   $('notas').value = r.notas||''; pintarTramo(r); mostrarEj(r); pintarLista(); progreso();
+  if (window.alCargar) alCargar(c, r);
   if (!r.cod && !r.nuevo) setTimeout(()=>$('qEj').focus(), 50);
 }
 function pintarTramo(r){ $('tramo').textContent = (r.desde!=null||r.hasta!=null) ? `desde ${r.desde??'—'} s hasta ${r.hasta??'—'} s` : ''; }
@@ -288,7 +303,7 @@ function toast(t){ $('toast').textContent = t; $('toast').classList.add('ver'); 
 function siguiente(marca){
   const c = CLIPS[idx], r = reg(c);
   if (marca === 'saltado'){ r.saltado = true; r.hecho = false; }
-  else { if (!r.cod && !r.nuevo){ toast('Falta elegir el ejercicio'); $('qEj').focus(); return; } r.hecho = true; r.saltado = false; }
+  else { if (!r.cod && !r.nuevo && !r.audio){ toast(MODO==='movil' ? 'Falta grabar el audio' : 'Falta elegir el ejercicio'); $('qEj').focus(); return; } r.hecho = true; r.saltado = false; }
   const seg = (Date.now() - tIni)/1000; if (seg > 5 && seg < 900) D.tiempos.push(seg);
   guardar();
   const h = CLIPS.filter(o => ['hecho','saltado'].includes(estado(o))).length;
@@ -334,13 +349,53 @@ if (MODO === 'movil'){
   fetch('estado.json', {cache:'no-store'}).then(r => r.json()).then(E => { let n = 0;
     for (const k in E) if (!D.clips[k]){ D.clips[k] = E[k]; n++; } if (n) rearrancar(); }).catch(()=>{});
   pendientesEnvio();
-  $('bEnv').onclick = () => { const ahora = new Date(), s = ahora.toISOString().slice(0,16).replace(/[-:T]/g,'');
-    const txt = JSON.stringify({origen:'movil', guardado: ahora.toISOString(), datos: D});
+  $('bEnv').onclick = async () => { const ahora = new Date(), s = ahora.toISOString().slice(0,16).replace(/[-:T]/g,'');
+    const aud = {}, mandar = (await audTodos()).filter(a => !a.enviado);
+    for (const a of mandar) aud[a.id] = {clip: a.clip, mime: a.mime, t: a.t, b64: await aB64(a.blob)};
+    const txt = JSON.stringify({origen:'movil', guardado: ahora.toISOString(), datos: D, audios: aud});
     const nombre = `catalogo_movil_${s}.json`, f = new File([txt], nombre, {type:'application/json'});
-    const hecho = () => { localStorage.setItem(CLAVE+'_enviado', String(Date.now())); pendientesEnvio(); toast('Listo: llegará a La Forja por iCloud'); };
+    const hecho = () => { mandar.forEach(a => { a.enviado = true; audPut(a); }); localStorage.setItem(CLAVE+'_enviado', String(Date.now())); pendientesEnvio(); toast('Listo: llegará a La Forja por iCloud'); };
     // desde el icono de la pantalla de inicio, iOS no descarga: se usa «Compartir › Guardar en Archivos» (carpeta SUBE AQUÍ)
     if (navigator.standalone && navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f], title:nombre}).then(hecho).catch(()=>{}); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); hecho(); };
+}
+// 🎙 Un audio por clip (Victor, 14/12/2026): se guarda en el móvil (IndexedDB) y va en el envío; en La Forja, Whisper + Julius lo reparten.
+let _db = null;
+function bd(){ return _db || (_db = new Promise((ok, ko) => { const q = indexedDB.open('vsf_catalogo_audios', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('a', {keyPath:'id'}); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); })); }
+async function audOp(modo, fn){ const db = await bd(); return new Promise((ok, ko) => { const tx = db.transaction('a', modo), st = tx.objectStore('a'), q = fn(st); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => ko(tx.error); }); }
+const audGet = id => audOp('readonly', s => s.get(id)), audPut = a => audOp('readwrite', s => s.put(a)), audDel = id => audOp('readwrite', s => s.delete(id)), audTodos = () => audOp('readonly', s => s.getAll());
+const aB64 = b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.readAsDataURL(b); });
+let grabador = null, trozos = [], tGrab = 0, relojGrab = null;
+async function pintarGrab(c){ const a = await audGet(c.id).catch(()=>null);
+  if (CLIPS[idx].id !== c.id) return;
+  $('grabAud').style.display = a ? 'block' : 'none'; $('bBorrar').style.display = a ? 'block' : 'none';
+  if (a){ $('grabAud').src = URL.createObjectURL(a.blob); $('bGrab').textContent = '🎙 Grabado ✓ (pulsa para añadir)'; $('grabInfo').textContent = a.enviado ? 'Audio guardado y enviado a La Forja.' : 'Audio guardado en el móvil. Falta enviarlo a La Forja.'; }
+  else { $('bGrab').textContent = '🎙 Grabar'; $('grabInfo').textContent = 'Di de un tirón: qué ejercicio es, qué haces exactamente, la intención, los errores y claves, y si la toma vale (app, contenido, buena o mala).'; } }
+async function pararGrab(){ if (grabador && grabador.state !== 'inactive') grabador.stop(); }
+if (MODO === 'movil'){
+  window.alCargar = c => { pararGrab(); pintarGrab(c); };
+  $('bGrab').onclick = async () => {
+    if (grabador && grabador.state === 'recording'){ pararGrab(); return; }
+    let st; try { st = await navigator.mediaDevices.getUserMedia({audio:true}); }
+    catch(e){ alert('No me deja usar el micrófono. En Ajustes › Safari › Micrófono, pon «Preguntar» o «Permitir» y vuelve a abrir la página.'); return; }
+    const c = CLIPS[idx], previo = await audGet(c.id).catch(()=>null);
+    const mime = window.MediaRecorder && MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '';
+    grabador = new MediaRecorder(st, mime ? {mimeType: mime} : undefined); trozos = [];
+    grabador.ondataavailable = e => { if (e.data && e.data.size) trozos.push(e.data); };
+    grabador.onstop = async () => { st.getTracks().forEach(x => x.stop()); clearInterval(relojGrab); $('bGrab').classList.remove('on');
+      const nuevos = trozos; if (!nuevos.length) return pintarGrab(c);
+      // si ya había audio, se guardan los dos seguidos como audios separados en un solo envío
+      const blob = new Blob(nuevos, {type: grabador.mimeType || 'audio/mp4'}), t = Date.now();
+      if (previo){ await audPut({id: c.id + '-' + t, clip: c.id, blob, mime: blob.type, t, enviado:false}); }
+      else await audPut({id: c.id, clip: c.id, blob, mime: blob.type, t, enviado:false});
+      const r = reg(c); r.audio = t; if (!r.saltado) r.hecho = true; guardar(); pintarLista(); progreso(); pintarGrab(c); toast('Audio guardado en el móvil'); };
+    grabador.start(1000); tGrab = Date.now(); $('bGrab').classList.add('on');
+    relojGrab = setInterval(() => { const s = Math.round((Date.now()-tGrab)/1000); $('bGrab').textContent = `⏹ Parar (${Math.floor(s/60)}:${String(s%60).padStart(2,'0')})`; }, 500);
+    $('bGrab').textContent = '⏹ Parar (0:00)'; };
+  $('bBorrar').onclick = async () => { if (!confirm('¿Borrar el audio de este clip?')) return; const c = CLIPS[idx];
+    for (const a of await audTodos()) if (a.clip === c.id) await audDel(a.id);
+    const r = reg(c); delete r.audio; r.hecho = false; guardar(); pintarLista(); progreso(); pintarGrab(c); };
 }
 // arrancar en el primer pendiente
 const primero = CLIPS.findIndex(c => !['hecho','saltado'].includes(estado(c)));

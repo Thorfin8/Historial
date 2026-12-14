@@ -80,8 +80,9 @@ body.movil{overflow-x:hidden}body.movil main>*{min-width:0}body.movil #bEnv{flex
 #bGrab.on{background:#0E2652;animation:lat 1.2s infinite}
 @keyframes lat{50%{opacity:.75}}
 #grabInfo{font-size:13px;color:var(--suave);margin:10px 0 6px;text-align:center}
-#grabAud{width:100%;display:none}
-#bBorrar{display:none;margin:8px auto 0;font-family:inherit;font-size:13px;background:none;border:0;color:var(--mal);text-decoration:underline}
+#dictado{min-height:170px;font-size:16px;line-height:1.45;margin-top:4px}
+#bGrab{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#bBorrar{display:block;margin:8px auto 0;font-family:inherit;font-size:13px;background:none;border:0;color:var(--mal);text-decoration:underline}
 @media (max-width:700px){header{padding:8px 10px;gap:8px}header h1{font-size:15px}main{padding:8px;gap:10px}video{max-height:42vh}.ficha{padding:14px}
 .fila{grid-template-columns:1fr}textarea{min-height:80px;font-size:16px}input[type=text]{font-size:16px}.acciones{position:sticky;bottom:0;background:#fff;padding:8px 0;margin-top:10px}}
 </style>
@@ -144,17 +145,17 @@ body.movil{overflow-x:hidden}body.movil main>*{min-width:0}body.movil #bEnv{flex
 
     <div class="nombre" id="nombre"></div>
     <div id="grab" class="solo-movil">
-      <button id="bGrab" type="button">🎙 Grabar</button>
+      <button id="bGrab" type="button">🎙 Pulsa y habla</button>
       <div id="grabInfo">Di de un tirón: qué ejercicio es, qué haces exactamente, la intención, los errores y claves, y si la toma vale (app, contenido, buena o mala).</div>
-      <audio id="grabAud" controls playsinline></audio>
-      <button id="bBorrar" type="button">Borrar y volver a grabar</button>
+      <textarea id="dictado" placeholder="Aquí sale lo que dices, al momento. Puedes corregirlo tocando el texto."></textarea>
+      <button id="bBorrar" type="button">Borrar y empezar de nuevo</button>
     </div>
     <div class="acciones">
       <button id="bAnt">← Anterior</button>
       <button id="bSaltar" title="No es un ejercicio o no sirve">No sirve / saltar</button>
       <button id="bSig" class="prin">Guardar y siguiente →</button>
     </div>
-    <div class="pista solo-movil">Pulsa <b>🎙 Grabar</b>, habla y vuelve a pulsarlo para parar. El audio se guarda en el móvil, también sin cobertura. Al acabar el rato, pulsa <b>📤 Enviar a La Forja</b> y «Descargar»: Julius lo transcribe y lo reparte en las casillas. Se guarda solo en el móvil a cada cambio, también sin cobertura. Al acabar el rato, pulsa <b>📤 Enviar a La Forja</b> y luego «Descargar»: llega al ordenador por iCloud.</div>
+    <div class="pista solo-movil">Pulsa <b>🎙</b> y habla (o mantenlo pulsado y suelta, como en WhatsApp): el texto sale al momento. Si falta algo, vuelve a pulsar y se añade. Se guarda en el móvil, también sin cobertura. Al acabar el rato, <b>📤 Enviar a La Forja</b> › «Descargar»: Julius lo reparte en las casillas. Se guarda solo en el móvil a cada cambio, también sin cobertura. Al acabar el rato, pulsa <b>📤 Enviar a La Forja</b> y luego «Descargar»: llega al ordenador por iCloud.</div>
     <div class="pista solo-pc">Atajos: <span class="kbd">Ctrl + Intro</span> guardar y siguiente · <span class="kbd">Alt + ←</span> anterior · <span class="kbd">Alt + espacio</span> pausa.<br>
     Para no escribir: pon el cursor en una casilla y pulsa <span class="kbd">Windows + H</span> para dictar con la voz.<br>
     Se guarda solo en este navegador. Al acabar cada rato, pulsa <b>Guardar copia (JSON)</b> y dile a Julius que ya está.</div>
@@ -304,7 +305,7 @@ function toast(t){ $('toast').textContent = t; $('toast').classList.add('ver'); 
 function siguiente(marca){
   const c = CLIPS[idx], r = reg(c);
   if (marca === 'saltado'){ r.saltado = true; r.hecho = false; }
-  else { if (!r.cod && !r.nuevo && !r.audio){ toast(MODO==='movil' ? 'Falta grabar el audio' : 'Falta elegir el ejercicio'); $('qEj').focus(); return; } r.hecho = true; r.saltado = false; }
+  else { if (!r.cod && !r.nuevo && !r.audio && !r.dictado){ toast(MODO==='movil' ? 'Falta dictar el clip' : 'Falta elegir el ejercicio'); $('qEj').focus(); return; } r.hecho = true; r.saltado = false; }
   const seg = (Date.now() - tIni)/1000; if (seg > 5 && seg < 900) D.tiempos.push(seg);
   guardar();
   const h = CLIPS.filter(o => ['hecho','saltado'].includes(estado(o))).length;
@@ -367,36 +368,34 @@ function bd(){ return _db || (_db = new Promise((ok, ko) => { const q = indexedD
 async function audOp(modo, fn){ const db = await bd(); return new Promise((ok, ko) => { const tx = db.transaction('a', modo), st = tx.objectStore('a'), q = fn(st); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => ko(tx.error); }); }
 const audGet = id => audOp('readonly', s => s.get(id)), audPut = a => audOp('readwrite', s => s.put(a)), audDel = id => audOp('readwrite', s => s.delete(id)), audTodos = () => audOp('readonly', s => s.getAll());
 const aB64 = b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.readAsDataURL(b); });
-let grabador = null, trozos = [], tGrab = 0, relojGrab = null;
-async function pintarGrab(c){ const a = await audGet(c.id).catch(()=>null);
-  if (CLIPS[idx].id !== c.id) return;
-  $('grabAud').style.display = a ? 'block' : 'none'; $('bBorrar').style.display = a ? 'block' : 'none';
-  if (a){ $('grabAud').src = URL.createObjectURL(a.blob); $('bGrab').textContent = '🎙 Grabado ✓ (pulsa para añadir)'; $('grabInfo').textContent = a.enviado ? 'Audio guardado y enviado a La Forja.' : 'Audio guardado en el móvil. Falta enviarlo a La Forja.'; }
-  else { $('bGrab').textContent = '🎙 Grabar'; $('grabInfo').textContent = 'Di de un tirón: qué ejercicio es, qué haces exactamente, la intención, los errores y claves, y si la toma vale (app, contenido, buena o mala).'; } }
-async function pararGrab(){ if (grabador && grabador.state !== 'inactive') grabador.stop(); }
+// 🎙 Dictado en vivo, estilo WhatsApp (Victor, 14/12/2026): pulsas y hablas, el texto sale al momento en la caja;
+// paras, lo revisas y, si falta algo, vuelves a pulsar y se añade. Mantener pulsado y soltar también vale.
+const SRm = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recM = null, recClip = null, baseTxt = '', finTxt = '', tPulsa = 0, relojM = null, tIniM = 0;
+function pintarGrab(c){ const r = D.clips[c.id] || {}; $('dictado').value = r.dictado || ''; $('bGrab').textContent = r.dictado ? '🎙 Añadir más' : '🎙 Pulsa y habla'; }
+function guardarDictado(texto, id){ const c = id ? CLIPS.find(x => x.id === id) : CLIPS[idx], r = reg(c), v = (texto ?? $('dictado').value).trim(); if (v){ r.dictado = v; if (!r.saltado) r.hecho = true; } else { delete r.dictado; } guardar(); pintarLista(); progreso(); }
+function pararGrab(){ if (recM){ try{ recM.stop(); }catch(e){} } }
+function empezarGrab(){
+  if (!SRm){ $('dictado').focus(); alert('Este iPhone no deja dictar desde la página. Escribe en la caja con el 🎤 del teclado (Ajustes › General › Teclado › «Activar dictado»).'); return; }
+  baseTxt = $('dictado').value.replace(/\s*$/,''); finTxt = ''; recClip = CLIPS[idx].id;
+  recM = new SRm(); recM.lang = 'es-ES'; recM.continuous = true; recM.interimResults = true;
+  recM.onresult = e => { let fin = '', tmp = '';
+    for (let i = 0; i < e.results.length; i++){ const x = e.results[i][0].transcript; if (e.results[i].isFinal) fin += x + ' '; else tmp += x; }
+    finTxt = (fin + tmp).trim(); const todo = (baseTxt ? baseTxt + (/[.!?]$/.test(baseTxt) ? ' ' : '. ') : '') + finTxt;
+    if (CLIPS[idx].id === recClip){ $('dictado').value = todo; $('dictado').scrollTop = 1e6; } guardarDictado(todo, recClip); };
+  recM.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') alert('Permite el micrófono y el dictado: Ajustes › Safari › Micrófono «Permitir» y Ajustes › General › Teclado › «Activar dictado».'); };
+  recM.onend = () => { recM = null; clearInterval(relojM); $('bGrab').classList.remove('on'); pintarGrab(CLIPS[idx]); };
+  recM.start(); tIniM = Date.now(); $('bGrab').classList.add('on'); $('bGrab').textContent = '⏹ Escuchando… pulsa para parar';
+  relojM = setInterval(() => { const s = Math.round((Date.now()-tIniM)/1000); $('bGrab').textContent = `⏹ Escuchando ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} · pulsa para parar`; }, 500);
+}
 if (MODO === 'movil'){
   window.alCargar = c => { pararGrab(); pintarGrab(c); };
-  $('bGrab').onclick = async () => {
-    if (grabador && grabador.state === 'recording'){ pararGrab(); return; }
-    let st; try { st = await navigator.mediaDevices.getUserMedia({audio:true}); }
-    catch(e){ alert('No me deja usar el micrófono. En Ajustes › Safari › Micrófono, pon «Preguntar» o «Permitir» y vuelve a abrir la página.'); return; }
-    const c = CLIPS[idx], previo = await audGet(c.id).catch(()=>null);
-    const mime = window.MediaRecorder && MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '';
-    grabador = new MediaRecorder(st, mime ? {mimeType: mime} : undefined); trozos = [];
-    grabador.ondataavailable = e => { if (e.data && e.data.size) trozos.push(e.data); };
-    grabador.onstop = async () => { st.getTracks().forEach(x => x.stop()); clearInterval(relojGrab); $('bGrab').classList.remove('on');
-      const nuevos = trozos; if (!nuevos.length) return pintarGrab(c);
-      // si ya había audio, se guardan los dos seguidos como audios separados en un solo envío
-      const blob = new Blob(nuevos, {type: grabador.mimeType || 'audio/mp4'}), t = Date.now();
-      if (previo){ await audPut({id: c.id + '-' + t, clip: c.id, blob, mime: blob.type, t, enviado:false}); }
-      else await audPut({id: c.id, clip: c.id, blob, mime: blob.type, t, enviado:false});
-      const r = reg(c); r.audio = t; if (!r.saltado) r.hecho = true; guardar(); pintarLista(); progreso(); pintarGrab(c); toast('Audio guardado en el móvil'); };
-    grabador.start(1000); tGrab = Date.now(); $('bGrab').classList.add('on');
-    relojGrab = setInterval(() => { const s = Math.round((Date.now()-tGrab)/1000); $('bGrab').textContent = `⏹ Parar (${Math.floor(s/60)}:${String(s%60).padStart(2,'0')})`; }, 500);
-    $('bGrab').textContent = '⏹ Parar (0:00)'; };
-  $('bBorrar').onclick = async () => { if (!confirm('¿Borrar el audio de este clip?')) return; const c = CLIPS[idx];
-    for (const a of await audTodos()) if (a.clip === c.id) await audDel(a.id);
-    const r = reg(c); delete r.audio; r.hecho = false; guardar(); pintarLista(); progreso(); pintarGrab(c); };
+  const b = $('bGrab');
+  b.addEventListener('pointerdown', e => { e.preventDefault(); tPulsa = Date.now(); if (recM) pararGrab(); else empezarGrab(); });
+  b.addEventListener('pointerup', () => { if (recM && Date.now() - tPulsa > 700) pararGrab(); });   // mantener pulsado y soltar, como WhatsApp
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  $('dictado').addEventListener('input', guardarDictado);
+  $('bBorrar').onclick = () => { if (!confirm('¿Borrar lo dictado en este clip?')) return; pararGrab(); $('dictado').value = ''; const r = reg(CLIPS[idx]); delete r.dictado; r.hecho = false; guardar(); pintarLista(); progreso(); pintarGrab(CLIPS[idx]); };
 }
 // arrancar en el primer pendiente
 const primero = CLIPS.findIndex(c => !['hecho','saltado'].includes(estado(c)));

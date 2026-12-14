@@ -337,6 +337,8 @@ if (MODO === 'movil'){
     const txt = JSON.stringify({origen:'movil', guardado: ahora.toISOString(), datos: D});
     const nombre = `catalogo_movil_${s}.json`, f = new File([txt], nombre, {type:'application/json'});
     const hecho = () => { localStorage.setItem(CLAVE+'_enviado', String(Date.now())); pendientesEnvio(); toast('Listo: llegará a La Forja por iCloud'); };
+    // desde el icono de la pantalla de inicio, iOS no descarga: se usa «Compartir › Guardar en Archivos» (carpeta SUBE AQUÍ)
+    if (navigator.standalone && navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f], title:nombre}).then(hecho).catch(()=>{}); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); hecho(); };
 }
 // arrancar en el primer pendiente

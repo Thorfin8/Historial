@@ -75,7 +75,8 @@ body.movil #bCsv,body.movil #bExp,body.movil .solo-pc{display:none}
 body:not(.movil) .solo-movil{display:none}
 body.movil .ficha>*:not(h2):not(.sub):not(#grab):not(.acciones):not(.pista){display:none}
 #grab{margin:10px 0 4px}
-body.movil{overflow-x:hidden}body.movil main>*{min-width:0}body.movil #bEnv{flex:1 1 100%;font-size:14px;padding:10px}body.movil header select{flex:1}
+body.movil{overflow-x:hidden}body.movil #lista{display:none}body.movil.verLista #lista{display:block}
+body.movil .video{position:sticky;top:0;z-index:4;border-radius:0 0 12px 12px}body.movil video{max-height:36vh}body.movil .vbar{padding:5px 8px}body.movil main>*{min-width:0}body.movil #bEnv{flex:1 1 100%;font-size:14px;padding:10px}body.movil header select{flex:1}
 #bGrab{width:100%;font-family:inherit;font-size:18px;font-weight:700;padding:22px;border-radius:16px;border:0;background:#C8463D;color:#fff}
 #bGrab.on{background:#0E2652;animation:lat 1.2s infinite}
 @keyframes lat{50%{opacity:.75}}
@@ -92,7 +93,7 @@ body.movil{overflow-x:hidden}body.movil main>*{min-width:0}body.movil #bEnv{flex
   <h1>Catalogar ejercicios</h1>
   <div class="barra"><div class="txt" id="progTxt"></div><div class="fondo"><div class="lleno" id="progBar"></div></div></div>
   <select id="filtro"><option value="todos">Todos</option><option value="pend">Solo pendientes</option></select>
-  <button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><span id="sync"></span>
+  <button id="bLista" class="solo-movil">📋 Clips</button><button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><span id="sync"></span>
   <button id="bExp" title="Descarga una copia para Julius">Guardar copia (JSON)</button>
   <button id="bCsv">Descargar para Excel (CSV)</button>
   <button id="bImp">Recuperar copia</button><input type="file" id="fImp" accept=".json" class="hidden">
@@ -371,31 +372,49 @@ const aB64 = b => new Promise(ok => { const f = new FileReader(); f.onload = () 
 // 🎙 Dictado en vivo, estilo WhatsApp (Victor, 14/12/2026): pulsas y hablas, el texto sale al momento en la caja;
 // paras, lo revisas y, si falta algo, vuelves a pulsar y se añade. Mantener pulsado y soltar también vale.
 const SRm = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recM = null, recClip = null, baseTxt = '', finTxt = '', tPulsa = 0, relojM = null, tIniM = 0;
-function pintarGrab(c){ const r = D.clips[c.id] || {}; $('dictado').value = r.dictado || ''; $('bGrab').textContent = r.dictado ? '🎙 Añadir más' : '🎙 Pulsa y habla'; }
+// Cada pulsación es una sesión nueva; la anterior se cierra del todo antes (en el iPhone, si no, la segunda no escribe nada).
+let recM = null, escuchando = false, sesion = 0, recClip = null, baseTxt = '', tPulsa = 0, relojM = null, tIniM = 0;
+function pintarGrab(c){ const r = D.clips[c.id] || {}; if (!escuchando){ $('dictado').value = r.dictado || ''; $('bGrab').textContent = r.dictado ? '🎙 Añadir más' : '🎙 Pulsa y habla'; } }
 function guardarDictado(texto, id){ const c = id ? CLIPS.find(x => x.id === id) : CLIPS[idx], r = reg(c), v = (texto ?? $('dictado').value).trim(); if (v){ r.dictado = v; if (!r.saltado) r.hecho = true; } else { delete r.dictado; } guardar(); pintarLista(); progreso(); }
-function pararGrab(){ if (recM){ try{ recM.stop(); }catch(e){} } }
+function avisoM(t){ $('grabInfo').textContent = t; }
+function pararGrab(){ if (!escuchando) return; escuchando = false; clearInterval(relojM); $('bGrab').classList.remove('on');
+  try{ recM && recM.stop(); }catch(e){} setTimeout(() => { if (!escuchando) pintarGrab(CLIPS[idx]); }, 300); }
 function empezarGrab(){
-  if (!SRm){ $('dictado').focus(); alert('Este iPhone no deja dictar desde la página. Escribe en la caja con el 🎤 del teclado (Ajustes › General › Teclado › «Activar dictado»).'); return; }
-  baseTxt = $('dictado').value.replace(/\s*$/,''); finTxt = ''; recClip = CLIPS[idx].id;
-  recM = new SRm(); recM.lang = 'es-ES'; recM.continuous = true; recM.interimResults = true;
-  recM.onresult = e => { let fin = '', tmp = '';
-    for (let i = 0; i < e.results.length; i++){ const x = e.results[i][0].transcript; if (e.results[i].isFinal) fin += x + ' '; else tmp += x; }
-    finTxt = (fin + tmp).trim(); const todo = (baseTxt ? baseTxt + (/[.!?]$/.test(baseTxt) ? ' ' : '. ') : '') + finTxt;
-    if (CLIPS[idx].id === recClip){ $('dictado').value = todo; $('dictado').scrollTop = 1e6; } guardarDictado(todo, recClip); };
-  recM.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') alert('Permite el micrófono y el dictado: Ajustes › Safari › Micrófono «Permitir» y Ajustes › General › Teclado › «Activar dictado».'); };
-  recM.onend = () => { recM = null; clearInterval(relojM); $('bGrab').classList.remove('on'); pintarGrab(CLIPS[idx]); };
-  recM.start(); tIniM = Date.now(); $('bGrab').classList.add('on'); $('bGrab').textContent = '⏹ Escuchando… pulsa para parar';
-  relojM = setInterval(() => { const s = Math.round((Date.now()-tIniM)/1000); $('bGrab').textContent = `⏹ Escuchando ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} · pulsa para parar`; }, 500);
+  if (!SRm){ alert('Este iPhone no deja dictar desde la página. Escribe en la caja con el 🎤 del teclado (Ajustes › General › Teclado › «Activar dictado»).'); return; }
+  if (document.activeElement) document.activeElement.blur();   // sin teclado abierto la pantalla no salta
+  escuchando = true; const mia = ++sesion; recClip = CLIPS[idx].id;
+  baseTxt = $('dictado').value.replace(/\s*$/,'');
+  $('bGrab').classList.add('on'); tIniM = Date.now();
+  const reloj = () => { const s = Math.round((Date.now()-tIniM)/1000); $('bGrab').textContent = `⏹ Escuchando ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} · pulsa para parar`; };
+  reloj(); clearInterval(relojM); relojM = setInterval(reloj, 500);
+  const arrancar = () => {
+    if (mia !== sesion || !escuchando) return;
+    const r = new SRm(); recM = r; r.lang = 'es-ES'; r.continuous = true; r.interimResults = true;
+    r.onresult = e => { if (mia !== sesion) return; let txt = '';
+      for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript + (e.results[i].isFinal ? ' ' : '');
+      txt = txt.replace(/\s+/g,' ').trim(); if (!txt) return;
+      const todo = (baseTxt ? baseTxt + (/[.!?]$/.test(baseTxt) ? ' ' : '. ') : '') + txt;
+      if (CLIPS[idx].id === recClip){ const caja = $('dictado'); caja.value = todo; caja.scrollTop = caja.scrollHeight; }
+      guardarDictado(todo, recClip); };
+    r.onerror = ev => { if (mia !== sesion) return;
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') alert('Permite el micrófono y el dictado: Ajustes › Safari › Micrófono «Permitir» y Ajustes › General › Teclado › «Activar dictado».');
+      else if (ev.error !== 'aborted' && ev.error !== 'no-speech') avisoM('Aviso del dictado: ' + ev.error + '. Vuelve a pulsar.'); };
+    r.onend = () => { if (mia !== sesion) return; if (escuchando){ baseTxt = ((D.clips[recClip]||{}).dictado || baseTxt).replace(/\s*$/,''); try{ r.start(); }catch(e){ pararGrab(); } } };  // el iPhone corta en los silencios: sigue escuchando
+    try { r.start(); } catch(e){ setTimeout(arrancar, 400); }
+  };
+  if (recM){ const viejo = recM; recM = null; let hecho = false; const ir = () => { if (!hecho){ hecho = true; arrancar(); } };
+    viejo.onend = ir; viejo.onresult = null; try{ viejo.abort(); }catch(e){} setTimeout(ir, 700); }
+  else arrancar();
 }
 if (MODO === 'movil'){
   window.alCargar = c => { pararGrab(); pintarGrab(c); };
   const b = $('bGrab');
-  b.addEventListener('pointerdown', e => { e.preventDefault(); tPulsa = Date.now(); if (recM) pararGrab(); else empezarGrab(); });
-  b.addEventListener('pointerup', () => { if (recM && Date.now() - tPulsa > 700) pararGrab(); });   // mantener pulsado y soltar, como WhatsApp
+  b.addEventListener('pointerdown', e => { e.preventDefault(); tPulsa = Date.now(); if (escuchando) pararGrab(); else empezarGrab(); });
+  b.addEventListener('pointerup', () => { if (escuchando && Date.now() - tPulsa > 700) pararGrab(); });
+  $('bLista').onclick = () => document.body.classList.toggle('verLista');   // mantener pulsado y soltar, como WhatsApp
   b.addEventListener('contextmenu', e => e.preventDefault());
   $('dictado').addEventListener('input', guardarDictado);
-  $('bBorrar').onclick = () => { if (!confirm('¿Borrar lo dictado en este clip?')) return; pararGrab(); $('dictado').value = ''; const r = reg(CLIPS[idx]); delete r.dictado; r.hecho = false; guardar(); pintarLista(); progreso(); pintarGrab(CLIPS[idx]); };
+  $('bBorrar').onclick = () => { if (!confirm('¿Borrar lo dictado en este clip?')) return; pararGrab(); sesion++; $('dictado').value = ''; const r = reg(CLIPS[idx]); delete r.dictado; r.hecho = false; guardar(); pintarLista(); progreso(); pintarGrab(CLIPS[idx]); };
 }
 // arrancar en el primer pendiente
 const primero = CLIPS.findIndex(c => !['hecho','saltado'].includes(estado(c)));

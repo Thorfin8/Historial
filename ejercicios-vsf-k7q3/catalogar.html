@@ -75,7 +75,8 @@ body.movil #bCsv,body.movil #bExp,body.movil .solo-pc{display:none}
 body:not(.movil) .solo-movil{display:none}
 body.movil .ficha>*:not(h2):not(.sub):not(#grab):not(.acciones):not(.pista){display:none}
 #grab{margin:10px 0 4px}
-#bGrab{width:100%;font-family:inherit;font-size:20px;font-weight:700;padding:22px;border-radius:16px;border:0;background:#C8463D;color:#fff}
+body.movil{overflow-x:hidden}body.movil main>*{min-width:0}body.movil #bEnv{flex:1 1 100%;font-size:14px;padding:10px}body.movil header select{flex:1}
+#bGrab{width:100%;font-family:inherit;font-size:18px;font-weight:700;padding:22px;border-radius:16px;border:0;background:#C8463D;color:#fff}
 #bGrab.on{background:#0E2652;animation:lat 1.2s infinite}
 @keyframes lat{50%{opacity:.75}}
 #grabInfo{font-size:13px;color:var(--suave);margin:10px 0 6px;text-align:center}

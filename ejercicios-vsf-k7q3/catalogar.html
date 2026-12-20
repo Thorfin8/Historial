@@ -98,7 +98,7 @@ body.movil .video{position:sticky;top:0;z-index:4;border-radius:0 0 12px 12px}bo
   <h1>Catalogar ejercicios</h1>
   <div class="barra"><div class="txt" id="progTxt"></div><div class="fondo"><div class="lleno" id="progBar"></div></div></div>
   <select id="filtro"><option value="todos">Todos</option><option value="pend">Solo pendientes</option></select>
-  <button id="bLista" class="solo-movil">📋 Clips</button><button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><button id="bAvion" class="solo-movil">📥 Avión</button><span id="sync"></span>
+  <button id="bLista" class="solo-movil">📋 Clips</button><button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><button id="bAvion" class="solo-movil">📥 Avión</button><span id="verCat" class="solo-movil" style="font-size:11px;opacity:.7">v3 · 20/12</span><span id="sync"></span>
   <button id="bExp" title="Descarga una copia para Julius">Guardar copia (JSON)</button>
   <button id="bCsv">Descargar para Excel (CSV)</button>
   <button id="bImp">Recuperar copia</button><input type="file" id="fImp" accept=".json" class="hidden">
@@ -477,7 +477,7 @@ if (MODO === 'movil' && 'serviceWorker' in navigator){
   const btn = $('bAvion');
   async function cuantos(){ const c = await caches.open(CACHE), ls = lista(); let n = 0; for (const u of ls) if (await c.match(u)) n++; return [n, ls.length]; }
   async function pintarAvion(){ const [n, t] = await cuantos(); btn.textContent = n >= t ? '✈️ Listo sin conexión' : (n ? `📥 Avión (${n}/${t})` : '📥 Avión'); }
-  navigator.serviceWorker.register('sw.js').then(pintarAvion).catch(() => { btn.textContent = '📥 Avión (no disponible)'; });
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => { if (navigator.onLine) reg.update().catch(()=>{}); pintarAvion(); }).catch(() => { btn.textContent = '📥 Avión (no disponible)'; });
   let bajando = false;
   btn.onclick = async () => {
     if (bajando) return;

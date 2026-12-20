@@ -75,6 +75,11 @@ body.movil #bCsv,body.movil #bExp,body.movil .solo-pc{display:none}
 body:not(.movil) .solo-movil{display:none}
 body.movil .ficha>*:not(h2):not(.sub):not(#grab):not(.acciones):not(.pista){display:none}
 #grab{margin:10px 0 4px}
+#audiosClip{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+#audiosClip .au{display:flex;align-items:center;gap:8px;background:#EEF3FA;border-radius:12px;padding:8px 10px}
+#audiosClip audio{flex:1;min-width:0;height:40px}
+#audiosClip button{border:0;background:none;font-size:20px;padding:4px 6px}
+#tecladoSinRed{font-size:13px;background:#FFF6E0;border-radius:10px;padding:8px 10px;margin:6px 0}
 body.movil{overflow-x:hidden}body.movil #lista{display:none}body.movil.verLista #lista{display:block}
 body.movil .video{position:sticky;top:0;z-index:4;border-radius:0 0 12px 12px}body.movil video{max-height:36vh}body.movil .vbar{padding:5px 8px}body.movil main>*{min-width:0}body.movil #bEnv{flex:1 1 100%;font-size:14px;padding:10px}body.movil header select{flex:1}
 #bGrab{width:100%;font-family:inherit;font-size:18px;font-weight:700;padding:22px;border-radius:16px;border:0;background:#C8463D;color:#fff}
@@ -147,6 +152,8 @@ body.movil .video{position:sticky;top:0;z-index:4;border-radius:0 0 12px 12px}bo
     <div class="nombre" id="nombre"></div>
     <div id="grab" class="solo-movil">
       <button id="bGrab" type="button">🎙 Pulsa y habla</button>
+      <div id="audiosClip"></div>
+      <div id="tecladoSinRed" class="hidden">✍️ <b>¿Quieres verlo escrito al momento sin internet?</b> Toca la caja de abajo y pulsa el 🎤 del teclado: el iPhone escribe lo que dices sin conexión.</div>
       <div id="grabInfo">Di de un tirón: qué ejercicio es, qué haces exactamente, la intención, los errores y claves, y si la toma vale (app, contenido, buena o mala).</div>
       <textarea id="dictado" placeholder="Aquí sale lo que dices, al momento. Puedes corregirlo tocando el texto."></textarea>
       <button id="bBorrar" type="button">Borrar y empezar de nuevo</button>
@@ -375,7 +382,7 @@ const SRm = window.SpeechRecognition || window.webkitSpeechRecognition;
 // El iPhone no deja arrancar el dictado dos veces en la misma página: se arranca UNA vez y se queda escuchando.
 // «Parar» solo deja de escribir; «Añadir más» vuelve a escribir desde donde va (Victor, 15/12/2026).
 let recM = null, vivo = false, escuchando = false, recClip = null, baseTxt = '', desde = 0, nRes = 0, tPulsa = 0, relojM = null, tIniM = 0, tApagar = null;
-function pintarGrab(c){ const r = D.clips[c.id] || {}; if (grabandoAudio()) return;
+function pintarGrab(c){ const r = D.clips[c.id] || {}; pintarAudios(c); $('tecladoSinRed').classList.toggle('hidden', !modoAudio()); if (grabandoAudio()) return;
   if (modoAudio() && !escuchando){ $('dictado').value = r.dictado || ''; $('bGrab').textContent = r.audio ? `🎙 Grabar otro audio (llevas ${r.audio})` : '🎙 Pulsa y graba un audio'; return; }
   if (!escuchando){ $('dictado').value = r.dictado || ''; $('bGrab').textContent = r.dictado ? '🎙 Añadir más' : '🎙 Pulsa y habla'; } }
 function guardarDictado(texto, id){ const c = id ? CLIPS.find(x => x.id === id) : CLIPS[idx], r = reg(c), v = (texto ?? $('dictado').value).trim(); if (v){ r.dictado = v; if (!r.saltado) r.hecho = true; } else { delete r.dictado; } guardar(); pintarLista(); progreso(); }
@@ -445,6 +452,24 @@ async function grabarAudio(){
   reloj(); clearInterval(mrReloj); mrReloj = setInterval(reloj, 500);
 }
 function pararAudio(){ if (grabandoAudio()) mr.stop(); }
+// ▶️ Escuchar lo grabado antes de «Guardar y siguiente» (Victor, 20/12/2026: sin red no ve el texto y quiere comprobar lo que ha dicho)
+let urlsAud = [];
+async function pintarAudios(c){
+  const caja = $('audiosClip'); if (!caja || MODO !== 'movil') return;
+  urlsAud.forEach(u => URL.revokeObjectURL(u)); urlsAud = [];
+  let lista = []; try { lista = (await audTodos()).filter(a => a.clip === c.id).sort((a, b) => a.t - b.t); } catch(e){}
+  if (CLIPS[idx].id !== c.id) return;
+  caja.innerHTML = '';
+  lista.forEach((a, i) => { const u = URL.createObjectURL(a.blob); urlsAud.push(u);
+    const f = document.createElement('div'); f.className = 'au';
+    f.innerHTML = `<span>Audio ${i + 1}</span><audio controls preload="metadata" playsinline></audio><button title="Borrar este audio">🗑</button>`;
+    f.querySelector('audio').src = u;
+    f.querySelector('button').onclick = async () => { if (!confirm(`¿Borrar el audio ${i + 1} de este clip?`)) return;
+      await audDel(a.id); const r = reg(c); r.audio = Math.max(0, (r.audio || 1) - 1); if (!r.audio){ delete r.audio; if (!r.dictado) r.hecho = false; }
+      guardar(); pintarLista(); progreso(); pintarGrab(c); toast('Audio borrado'); };
+    caja.appendChild(f); });
+}
+
 document.addEventListener('visibilitychange', () => { if (document.hidden) pararAudio(); });
 if (MODO === 'movil' && 'serviceWorker' in navigator){
   const CACHE = 'vsf-cat-avion', base = new URL('.', location.href).href;

@@ -93,7 +93,7 @@ body.movil .video{position:sticky;top:0;z-index:4;border-radius:0 0 12px 12px}bo
   <h1>Catalogar ejercicios</h1>
   <div class="barra"><div class="txt" id="progTxt"></div><div class="fondo"><div class="lleno" id="progBar"></div></div></div>
   <select id="filtro"><option value="todos">Todos</option><option value="pend">Solo pendientes</option></select>
-  <button id="bLista" class="solo-movil">📋 Clips</button><button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><span id="sync"></span>
+  <button id="bLista" class="solo-movil">📋 Clips</button><button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><button id="bAvion" class="solo-movil">📥 Avión</button><span id="sync"></span>
   <button id="bExp" title="Descarga una copia para Julius">Guardar copia (JSON)</button>
   <button id="bCsv">Descargar para Excel (CSV)</button>
   <button id="bImp">Recuperar copia</button><input type="file" id="fImp" accept=".json" class="hidden">
@@ -176,7 +176,7 @@ let idx = 0, vista = CLIPS.map((c,i)=>i), tIni = Date.now(), selSug = 0;
 const slug = s => (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const POS = {'Supino':'supino','Prono':'prono','Lateral tumbado':'lateral','Cuadrupedia':'cuadrupedia','Sentado':'sentado','Sentado sobre talones':'talones','Caballero':'caballero','Bipedestación':'de-pie','En agua':'agua'};
 // ☁️ Móvil y La Forja (Victor, 14/12/2026): cada clip y cada ejercicio llevan «t» (cuándo se tocó); al juntar gana lo más reciente.
-const MODO = /github\.io$/.test(location.hostname) ? 'movil' : (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'forja' : 'archivo');
+const MODO = (/github\.io$/.test(location.hostname) || /[?&]movil\b/.test(location.search)) ? 'movil' : (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'forja' : 'archivo');
 if (MODO === 'movil') document.body.classList.add('movil');
 const huella = o => { const c = Object.assign({}, o); delete c.t; return JSON.stringify(c); };
 let SNAP = {};
@@ -375,7 +375,9 @@ const SRm = window.SpeechRecognition || window.webkitSpeechRecognition;
 // El iPhone no deja arrancar el dictado dos veces en la misma página: se arranca UNA vez y se queda escuchando.
 // «Parar» solo deja de escribir; «Añadir más» vuelve a escribir desde donde va (Victor, 15/12/2026).
 let recM = null, vivo = false, escuchando = false, recClip = null, baseTxt = '', desde = 0, nRes = 0, tPulsa = 0, relojM = null, tIniM = 0, tApagar = null;
-function pintarGrab(c){ const r = D.clips[c.id] || {}; if (!escuchando){ $('dictado').value = r.dictado || ''; $('bGrab').textContent = r.dictado ? '🎙 Añadir más' : '🎙 Pulsa y habla'; } }
+function pintarGrab(c){ const r = D.clips[c.id] || {}; if (grabandoAudio()) return;
+  if (modoAudio() && !escuchando){ $('dictado').value = r.dictado || ''; $('bGrab').textContent = r.audio ? `🎙 Grabar otro audio (llevas ${r.audio})` : '🎙 Pulsa y graba un audio'; return; }
+  if (!escuchando){ $('dictado').value = r.dictado || ''; $('bGrab').textContent = r.dictado ? '🎙 Añadir más' : '🎙 Pulsa y habla'; } }
 function guardarDictado(texto, id){ const c = id ? CLIPS.find(x => x.id === id) : CLIPS[idx], r = reg(c), v = (texto ?? $('dictado').value).trim(); if (v){ r.dictado = v; if (!r.saltado) r.hecho = true; } else { delete r.dictado; } guardar(); pintarLista(); progreso(); }
 function avisoM(t){ $('grabInfo').textContent = t; }
 function pararGrab(){ if (!escuchando) return; escuchando = false; clearInterval(relojM); $('bGrab').classList.remove('on'); pintarGrab(CLIPS[idx]);
@@ -390,6 +392,7 @@ function crearRec(){
     if (CLIPS[idx].id === recClip){ const caja = $('dictado'); caja.value = todo; caja.scrollTop = caja.scrollHeight; }
     guardarDictado(todo, recClip); };
   r.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') alert('Permite el micrófono y el dictado: Ajustes › Safari › Micrófono «Permitir» y Ajustes › General › Teclado › «Activar dictado».');
+    else if (ev.error === 'network'){ sinRedDictado = true; pararGrab(); avisoM('Sin conexión el dictado no escribe: ahora 🎙 graba un audio de este clip. Julius lo transcribe cuando lo envíes.'); pintarGrab(CLIPS[idx]); }
     else if (ev.error !== 'aborted' && ev.error !== 'no-speech') avisoM('Aviso del dictado: ' + ev.error); };
   r.onend = () => { vivo = false;
     if (escuchando){ baseTxt = ((D.clips[recClip]||{}).dictado || baseTxt).replace(/\s*$/,''); try{ r.start(); }catch(e){ avisoM('El dictado se ha cortado. Recarga la página y sigue.'); pararGrab(); } } };
@@ -410,12 +413,62 @@ document.addEventListener('visibilitychange', () => { if (document.hidden){ para
 if (MODO === 'movil'){
   window.alCargar = c => { pararGrab(); pintarGrab(c); };
   const b = $('bGrab');
-  b.addEventListener('pointerdown', e => { e.preventDefault(); tPulsa = Date.now(); if (escuchando) pararGrab(); else empezarGrab(); });
-  b.addEventListener('pointerup', () => { if (escuchando && Date.now() - tPulsa > 700) pararGrab(); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); tPulsa = Date.now();
+    if (grabandoAudio()) return pararAudio(); if (escuchando) return pararGrab(); if (modoAudio()) return grabarAudio(); empezarGrab(); });
+  b.addEventListener('pointerup', () => { if (Date.now() - tPulsa < 700) return; if (grabandoAudio()) pararAudio(); else if (escuchando) pararGrab(); });
   $('bLista').onclick = () => document.body.classList.toggle('verLista');   // mantener pulsado y soltar, como WhatsApp
   b.addEventListener('contextmenu', e => e.preventDefault());
   $('dictado').addEventListener('input', guardarDictado);
   $('bBorrar').onclick = () => { if (!confirm('¿Borrar lo dictado en este clip?')) return; pararGrab(); $('dictado').value = ''; const r = reg(CLIPS[idx]); delete r.dictado; r.hecho = false; guardar(); pintarLista(); progreso(); pintarGrab(CLIPS[idx]); };
+}
+// ✈️ Sin conexión (Victor, 20/12/2026, vuelo a México): sin red el dictado no escribe, así que 🎙 graba un audio por clip
+// (se guarda en el móvil y va en «Enviar a La Forja», donde Whisper lo transcribe). «📥 Avión» guarda página y vídeos en el iPhone.
+let sinRedDictado = false, mr = null, mrClip = null, mrIni = 0, mrReloj = null;
+const modoAudio = () => MODO === 'movil' && (!navigator.onLine || sinRedDictado || !SRm);
+const grabandoAudio = () => !!(mr && mr.state === 'recording');
+window.addEventListener('online', () => { sinRedDictado = false; pintarGrab(CLIPS[idx]); avisoM('Con conexión: 🎙 vuelve a escribir al momento.'); });
+window.addEventListener('offline', () => { pintarGrab(CLIPS[idx]); avisoM('Sin conexión: 🎙 graba un audio de cada clip. Di de un tirón qué ejercicio es, qué haces, la intención, los errores y si la toma vale.'); });
+async function grabarAudio(){
+  if (!window.MediaRecorder || !navigator.mediaDevices){ alert('Este iPhone no deja grabar audio aquí. Escribe en la caja con el teclado.'); return; }
+  let st; try { st = await navigator.mediaDevices.getUserMedia({audio: true}); } catch(e){ alert('Permite el micrófono: Ajustes › Safari › Micrófono «Permitir».'); return; }
+  const trozos = []; mrClip = CLIPS[idx].id; mr = new MediaRecorder(st); mrIni = Date.now();
+  mr.ondataavailable = e => { if (e.data && e.data.size) trozos.push(e.data); };
+  mr.onstop = async () => { st.getTracks().forEach(t => t.stop()); clearInterval(mrReloj); $('bGrab').classList.remove('on');
+    const mime = mr.mimeType || 'audio/mp4', blob = new Blob(trozos, {type: mime}), t = Date.now(), c = CLIPS.find(x => x.id === mrClip);
+    if (blob.size > 2000){ await audPut({id: mrClip + '_' + t, clip: mrClip, mime, t, blob, enviado: false});
+      const r = reg(c); r.audio = (r.audio || 0) + 1; if (!r.saltado) r.hecho = true; guardar(); pintarLista(); progreso();
+      toast(`Audio guardado en el móvil (${Math.round((t - mrIni)/1000)} s)`); }
+    else toast('Audio demasiado corto: no se ha guardado');
+    mr = null; pintarGrab(CLIPS[idx]); };
+  mr.start(1000); $('bGrab').classList.add('on');
+  const reloj = () => { const s = Math.round((Date.now() - mrIni)/1000); $('bGrab').textContent = `⏹ Grabando ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} · pulsa para parar`; };
+  reloj(); clearInterval(mrReloj); mrReloj = setInterval(reloj, 500);
+}
+function pararAudio(){ if (grabandoAudio()) mr.stop(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pararAudio(); });
+if (MODO === 'movil' && 'serviceWorker' in navigator){
+  const CACHE = 'vsf-cat-avion', base = new URL('.', location.href).href;
+  const lista = () => ['catalogar.html', 'ejercicios.js', 'clips.js', 'estado.json', 'manifest.json', ...CLIPS.map(c => c.preview)].map(x => new URL(x, base).href);
+  const btn = $('bAvion');
+  async function cuantos(){ const c = await caches.open(CACHE), ls = lista(); let n = 0; for (const u of ls) if (await c.match(u)) n++; return [n, ls.length]; }
+  async function pintarAvion(){ const [n, t] = await cuantos(); btn.textContent = n >= t ? '✈️ Listo sin conexión' : (n ? `📥 Avión (${n}/${t})` : '📥 Avión'); }
+  navigator.serviceWorker.register('sw.js').then(pintarAvion).catch(() => { btn.textContent = '📥 Avión (no disponible)'; });
+  let bajando = false;
+  btn.onclick = async () => {
+    if (bajando) return;
+    if (!navigator.onLine){ const [n, t] = await cuantos(); alert(n >= t ? 'Ya está todo guardado en el móvil: funciona sin conexión.' : `Sin conexión: hay ${n} de ${t} guardados. Termina la descarga con wifi.`); return; }
+    if (!confirm('Guarda en el móvil la página y los vídeos (unos 95 MB) para usarla sin conexión. Mejor con wifi. ¿Empezamos?')) return;
+    bajando = true; try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch(e){}
+    const c = await caches.open(CACHE), ls = lista(); let hechos = 0, fallos = 0;
+    for (const u of ls){
+      if (!(await c.match(u)) || !/\/previews\//.test(u)){
+        try { const r = await fetch(u, {cache: 'no-store'}); if (!r.ok) throw 0; await c.put(u, r); } catch(e){ fallos++; }
+      }
+      hechos++; btn.textContent = `📥 ${hechos}/${ls.length}…`;
+    }
+    bajando = false; await pintarAvion();
+    alert(fallos ? `Faltan ${fallos}: vuelve a pulsar «Avión» con buena conexión para terminar.` : '✈️ Listo. Prueba ahora en modo avión: abre la página como siempre. Sin conexión, 🎙 graba un audio de cada clip y, al aterrizar, pulsa «Enviar a La Forja».');
+  };
 }
 // arrancar en el primer pendiente
 const primero = CLIPS.findIndex(c => !['hecho','saltado'].includes(estado(c)));

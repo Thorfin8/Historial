@@ -3,7 +3,7 @@
 // Página y listas: primero la red (para que lleguen los cambios) y, sin red, la copia guardada.
 // Vídeos: primero la copia guardada, troceada por rangos (el iPhone no reproduce un vídeo de caché sin eso).
 const CACHE = 'vsf-cat-avion';
-const VERSION = 'v4 · 20/12';
+const VERSION = 'v5 · 20/12';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

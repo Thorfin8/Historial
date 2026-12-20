@@ -98,7 +98,7 @@ body.movil .video{position:sticky;top:0;z-index:4;border-radius:0 0 12px 12px}bo
   <h1>Catalogar ejercicios</h1>
   <div class="barra"><div class="txt" id="progTxt"></div><div class="fondo"><div class="lleno" id="progBar"></div></div></div>
   <select id="filtro"><option value="todos">Todos</option><option value="pend">Solo pendientes</option></select>
-  <button id="bLista" class="solo-movil">📋 Clips</button><button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><button id="bAvion" class="solo-movil">📥 Avión</button><span id="verCat" class="solo-movil" style="font-size:11px;opacity:.7">v3 · 20/12</span><span id="sync"></span>
+  <button id="bLista" class="solo-movil">📋 Clips</button><button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><button id="bAvion" class="solo-movil">📥 Avión</button><span id="verCat" class="solo-movil" style="font-size:11px;opacity:.7">v4 · 20/12</span><span id="sync"></span>
   <button id="bExp" title="Descarga una copia para Julius">Guardar copia (JSON)</button>
   <button id="bCsv">Descargar para Excel (CSV)</button>
   <button id="bImp">Recuperar copia</button><input type="file" id="fImp" accept=".json" class="hidden">
@@ -447,7 +447,7 @@ async function grabarAudio(){
       toast(`Audio guardado en el móvil (${Math.round((t - mrIni)/1000)} s)`); }
     else toast('Audio demasiado corto: no se ha guardado');
     mr = null; pintarGrab(CLIPS[idx]); };
-  mr.start(1000); $('bGrab').classList.add('on');
+  mr.start();  // de una pieza: en trozos, el iPhone solo reproducía los últimos segundos (20/12/2026) $('bGrab').classList.add('on');
   const reloj = () => { const s = Math.round((Date.now() - mrIni)/1000); $('bGrab').textContent = `⏹ Grabando ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} · pulsa para parar`; };
   reloj(); clearInterval(mrReloj); mrReloj = setInterval(reloj, 500);
 }

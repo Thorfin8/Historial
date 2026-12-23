@@ -98,7 +98,7 @@ body.movil .video{position:sticky;top:0;z-index:4;border-radius:0 0 12px 12px}bo
   <h1>Catalogar ejercicios</h1>
   <div class="barra"><div class="txt" id="progTxt"></div><div class="fondo"><div class="lleno" id="progBar"></div></div></div>
   <select id="filtro"><option value="todos">Todos</option><option value="pend">Solo pendientes</option></select>
-  <button id="bLista" class="solo-movil">📋 Clips</button><button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><button id="bAvion" class="solo-movil">📥 Avión</button><span id="verCat" class="solo-movil" style="font-size:11px;opacity:.7">v5 · 20/12</span><span id="cuentaAud" class="solo-movil" style="font-size:12px;font-weight:600"></span><span id="sync"></span>
+  <button id="bLista" class="solo-movil">📋 Clips</button><button id="bEnv" class="solo-movil">📤 Enviar a La Forja</button><button id="bFaltan" hidden style="background:#C62828;color:#fff;font-weight:700"></button><button id="bAvion" class="solo-movil">📥 Avión</button><span id="verCat" class="solo-movil" style="font-size:11px;opacity:.7">v6 · 23/12</span><span id="cuentaAud" class="solo-movil" style="font-size:12px;font-weight:600"></span><span id="sync"></span>
   <button id="bExp" title="Descarga una copia para Julius">Guardar copia (JSON)</button>
   <button id="bCsv">Descargar para Excel (CSV)</button>
   <button id="bImp">Recuperar copia</button><input type="file" id="fImp" accept=".json" class="hidden">
@@ -359,8 +359,8 @@ if (MODO === 'movil'){
   fetch('estado.json', {cache:'no-store'}).then(r => r.json()).then(E => { let n = 0;
     for (const k in E) if (!D.clips[k]){ D.clips[k] = E[k]; n++; } if (n) rearrancar(); }).catch(()=>{});
   pendientesEnvio();
-  $('bEnv').onclick = async () => { const ahora = new Date(), s = ahora.toISOString().slice(0,16).replace(/[-:T]/g,'');
-    const aud = {}, mandar = (await audTodos()).filter(a => !a.enviado);
+  const enviar = async cuales => { const ahora = new Date(), s = ahora.toISOString().slice(0,16).replace(/[-:T]/g,'');
+    const aud = {}, mandar = (await audTodos()).filter(cuales);
     for (const a of mandar) aud[a.id] = {clip: a.clip, mime: a.mime, t: a.t, b64: await aB64(a.blob)};
     const txt = JSON.stringify({origen:'movil', guardado: ahora.toISOString(), datos: D, audios: aud});
     const nombre = `catalogo_movil_${s}.json`, f = new File([txt], nombre, {type:'application/json'});
@@ -368,6 +368,11 @@ if (MODO === 'movil'){
     // desde el icono de la pantalla de inicio, iOS no descarga: se usa «Compartir › Guardar en Archivos» (carpeta SUBE AQUÍ)
     if (navigator.standalone && navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f], title:nombre}).then(hecho).catch(()=>{}); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); hecho(); };
+  $('bEnv').onclick = () => enviar(a => !a.enviado);
+  // 🔁 Audios que el móvil da por enviados y no llegaron (faltan.json lo escribe La Forja; Victor, 23/12/2026)
+  fetch('faltan.json', {cache:'no-store'}).then(r => r.json()).then(async F => { const faltan = new Set(F), hay = (await audTodos()).filter(a => faltan.has(a.clip)); if (!hay.length) return;
+    $('bFaltan').hidden = false; $('bFaltan').textContent = `🔁 Reenviar los que faltan (${new Set(hay.map(a => a.clip)).size} clips)`;
+    $('bFaltan').onclick = () => enviar(a => faltan.has(a.clip)); }).catch(()=>{});
 }
 // 🎙 Un audio por clip (Victor, 14/12/2026): se guarda en el móvil (IndexedDB) y va en el envío; en La Forja, Whisper + Julius lo reparten.
 let _db = null;

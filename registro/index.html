@@ -99,6 +99,16 @@ input:focus,textarea:focus{outline:none;border-color:var(--azul);}
 .nd .ver{font:inherit;font-size:12.5px;color:var(--azul);background:none;border:0;padding:0;cursor:pointer;text-align:left;}
 .nd textarea{min-height:46px;font-size:15px;margin-top:4px;padding:8px 10px;}
 .nd .mic{margin-top:5px;font-size:12.5px;padding:4px 10px;}
+/* Esfuerzo de la sesión (RPE), del 1 al 10. En azules: no es el semáforo */
+.esf{margin:2px 0 8px;padding:10px;background:var(--hielo);border-radius:11px;}
+.esf .le{font-size:13.5px;font-weight:600;color:var(--navy);margin:0 0 6px;}
+.esf .escala{grid-template-columns:repeat(10,1fr);}
+.esf .extremos{font-size:12px;}
+.esf .que{font-size:13px;color:var(--navy);margin-top:6px;line-height:1.4;}
+.guia{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px;margin:0 0 12px;}
+.guia .fe{display:grid;grid-template-columns:46px 1fr;gap:10px;align-items:center;margin-top:7px;font-size:13.5px;line-height:1.35;}
+.guia .fe b.n{border-radius:9px;text-align:center;padding:6px 0;font-size:14px;}
+.guia .ojo{font-size:13.5px;margin:10px 0 0;color:var(--texto);}
 /* Tu evolución */
 .evo{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px;margin:18px 0 12px;}
 .evo h3{margin:0 0 4px;font-size:16px;color:var(--navy);}
@@ -112,6 +122,11 @@ input:focus,textarea:focus{outline:none;border-color:var(--azul);}
 .pie{position:fixed;left:0;right:0;bottom:0;background:rgba(246,249,253,.97);border-top:1px solid var(--linea);padding:12px 16px calc(12px + env(safe-area-inset-bottom));}
 .pie .in{max-width:640px;margin:0 auto;}
 .btn{font:inherit;font-weight:600;font-size:16px;border-radius:12px;padding:13px 16px;border:0;cursor:pointer;width:100%;}
+.tm{margin-top:14px;padding-top:12px;border-top:1px dashed var(--linea);}
+.tm .le{margin:0 0 8px;font-weight:600;color:var(--navy);font-size:14.5px;}
+.tm .msg{display:none;}
+.tm.err{border:2px solid var(--rojo);border-radius:12px;padding:12px;}
+.tm.err .msg{display:block;}
 .btn.wa{background:#1FA855;color:#fff;}
 .btn.lnk{background:none;color:var(--gris);text-decoration:underline;padding:8px 0;font-weight:500;font-size:14px;width:auto;}
 .btn[disabled]{opacity:.6;}
@@ -144,9 +159,34 @@ const OPC = [
  {k:'100', t:'Al 100 %',      n:'10 de 10, como antes', c:'#17643A', bg:'#CBE2D4', tx:'#0D3B21', txon:'#FFFFFF', v:10},
 ];
 const opc = k => OPC.find(o=>o.k===k);
+/* Esfuerzo percibido de la sesión (RPE), del 1 al 10 (Victor, 23/12/2026). El 1 y el 10, con sus palabras. */
+const ESF = [
+ {n:[1],    t:'Prácticamente nulo', d:'no sientes ni cansancio ni nada.', c:'#E3EEFA', x:'#0E2652'},
+ {n:[2,3],  t:'Suave',              d:'lo notas un poco y acabas fresco.', c:'#BBD7F2', x:'#0E2652'},
+ {n:[4,5,6],t:'Medio',              d:'te cuesta, pero lo llevas bien.', c:'#7FB0E3', x:'#0E2652'},
+ {n:[7,8],  t:'Duro',               d:'te cuesta bastante y acabas cansado.', c:'#3A7AC4', x:'#FFFFFF'},
+ {n:[9],    t:'Muy duro',           d:'casi no puedes más.', c:'#1F4E8C', x:'#FFFFFF'},
+ {n:[10],   t:'El máximo',          d:'acabas cansadísimo y te ha sido muy complicado hacer la sesión.', c:'#0E2652', x:'#FFFFFF'},
+];
+const esfDe = v => ESF.find(e=>e.n.includes(v));
+
+/* Tiempo sin dolor: solo si estar sentado o caminar es uno de SUS objetivos (Victor, 24/12/2026).
+   24/12: también conducir, de pie, correr, su deporte u otra actividad. Lo marca Victor en la valoración (campo m, uno por objetivo). Sin m, no se pregunta nada. */
+const AY = 'En un día normal de esta semana, no en el mejor.';
+const MED = {
+ s:{tipo:'sentado', q:'¿Cuánto tiempo seguido puedes estar en una silla sin que aparezcan las molestias?', ay:AY, pdf:'Tiempo sentado sin molestias'},
+ v:{tipo:'conduciendo', q:'¿Cuánto tiempo seguido puedes conducir sin que aparezcan las molestias?', ay:AY, pdf:'Tiempo conduciendo sin molestias'},
+ p:{tipo:'de pie', q:'¿Cuánto tiempo seguido puedes estar de pie en el mismo sitio (por ejemplo, fregando) sin que aparezcan las molestias?', ay:AY, pdf:'Tiempo de pie sin molestias'},
+ c:{tipo:'caminando', q:'¿Cuánto tiempo seguido puedes caminar sin que aparezcan las molestias?', ay:'Molestias: dolor, hormigueo o calambres. '+AY, pdf:'Tiempo caminando sin molestias'},
+ r:{tipo:'corriendo', q:'¿Cuánto tiempo seguido puedes correr sin que aparezcan las molestias?', ay:AY, pdf:'Tiempo corriendo sin molestias'},
+ d:{tipo:'deporte', q:'¿Cuánto tiempo seguido puedes hacer tu deporte sin que aparezcan las molestias?', ay:AY, pdf:'Tiempo haciendo su deporte sin molestias'},
+ o:{tipo:'actividad', q:'¿Cuánto tiempo seguido puedes hacer esta actividad sin que aparezcan las molestias?', ay:AY, pdf:'Tiempo haciendo esta actividad sin molestias'},
+};
+const TIEMPOS = [[0,'Nada'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[20,'20 min'],[30,'30 min'],[45,'45 min'],[60,'1 h'],[90,'1 h y media'],[120,'2 h'],[180,'3 h o más'],[999,'Sin límite']];
+const tiempoTxt = v => (TIEMPOS.find(x=>x[0]===v)||[0,'-'])[1];
 
 /* ===== Lo que se recuerda en este móvil ===== */
-let G = {nombre:'', acts:['','',''], hist:{}, borrador:null, sinInstal:false, diario:{}};
+let G = {nombre:'', acts:['','',''], meds:['','',''], hist:{}, borrador:null, sinInstal:false, diario:{}};
 try { const g = JSON.parse(localStorage.getItem(CLAVE)||'null'); if (g) G = Object.assign(G, g); } catch(e){}
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(G)); } catch(e){} };
 if (!G.diario || typeof G.diario!=='object') G.diario={};
@@ -156,9 +196,10 @@ if (!G.diario || typeof G.diario!=='object') G.diario={};
 try {
   const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
   if (m) { const s=m[1].replace(/-/g,'+').replace(/_/g,'/'); const j=JSON.parse(decodeURIComponent(escape(atob(s+'==='.slice((s.length+3)%4)))));
-    if (Array.isArray(j.a) && j.a.length===3) G.acts=j.a.map(x=>String(x).trim());
+    if (Array.isArray(j.a) && j.a.length===3) { G.acts=j.a.map(x=>String(x).trim()); G.meds=[0,1,2].map(i=>MED[(j.m||[])[i]]?j.m[i]:''); }
     if (j.n && !G.nombre) G.nombre=String(j.n); guardar(); }
 } catch(e){}
+if (!Array.isArray(G.meds)) G.meds=['','',''];
 const tieneActs = () => G.acts.every(a=>a && a.trim());
 let editarActs = !tieneActs();
 
@@ -189,13 +230,18 @@ const HOYISO = iso(HOY);
 (()=>{ const lim=iso(mas(HOY,-70)); Object.keys(G.diario).forEach(d=>{ if(d<lim) delete G.diario[d]; }); })();
 const dia = d => G.diario[d] || (G.diario[d]={c:null, t:''});
 const notaDe = d => (G.diario[d] && G.diario[d].t || '').trim();
+/* Esfuerzo de la sesión de ese día: solo cuenta si el día tiene color (hubo sesión) */
+const conSesion = c => c==='v' || c==='a' || c==='r';
+const esfDia = (d, c) => conSesion(c) && G.diario[d] && G.diario[d].e ? G.diario[d].e : null;
+const esfSemana = l => R.w[l].dias.map((c,i)=>esfDia(iso(mas(deIso(l),i)), c));
+const faltaEsf = l => R.w[l].dias.some((c,i)=>conSesion(c) && !esfDia(iso(mas(deIso(l),i)), c));
 
 /* ===== Respuestas ===== */
-const nuevaSemana = () => ({p:[null,null,null], medio:null, peor:null, dias:[null,null,null,null,null,null,null], brote:null, fuera:'', pieza:null});
+const nuevaSemana = () => ({p:[null,null,null], t:[null,null,null], medio:null, peor:null, dias:[null,null,null,null,null,null,null], brote:null, fuera:'', pieza:null});
 let R = G.borrador && Array.isArray(G.borrador.sel) ? G.borrador : null;
 if (R) R.sel = R.sel.filter(l=>SEMANAS.includes(l) && !futura(l) && !enviada(l)); // las ya enviadas salen solas del borrador
 if (!R || !R.sel.length) R = {sel:[DEFECTO], w:{}, comentario: R?R.comentario:''};
-R.sel.forEach(l=>{ if(!R.w[l]) R.w[l]=nuevaSemana(); R.w[l].p=R.w[l].p.map(v=>typeof v==='string'?v:null); });
+R.sel.forEach(l=>{ if(!R.w[l]) R.w[l]=nuevaSemana(); R.w[l].p=R.w[l].p.map(v=>typeof v==='string'?v:null); if(!Array.isArray(R.w[l].t)) R.w[l].t=[null,null,null]; });
 function delDiario(l){ const w=R.w[l]; if(!w) return; for(let i=0;i<7;i++){ const d=iso(mas(deIso(l),i)); if(!w.dias[i] && G.diario[d] && G.diario[d].c) w.dias[i]=G.diario[d].c; } }
 function ponColor(d, c){ dia(d).c=c; Object.keys(R.w).forEach(l=>{ const i=Math.round((deIso(d)-deIso(l))/864e5); if(i>=0&&i<7) R.w[l].dias[i]=c; }); }
 R.sel.forEach(delDiario);
@@ -207,7 +253,7 @@ const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&l
 function previa(l){ // la semana anterior (enviada o de este mismo envío) para comparar
   const antes = Object.keys(G.hist).filter(k=>k<l).sort().pop();
   const enEste = ordenadas().filter(k=>k<l).pop();
-  if (enEste && (!antes || enEste>antes)) { const w=R.w[enEste]; return {p:w.p, medio:w.medio, acts:G.acts.map(a=>a.trim()), mismoEnvio:true}; }
+  if (enEste && (!antes || enEste>antes)) { const w=R.w[enEste]; return {p:w.p, t:w.t, medio:w.medio, acts:G.acts.map(a=>a.trim()), mismoEnvio:true}; }
   return antes ? G.hist[antes] : null;
 }
 
@@ -217,6 +263,14 @@ const mic = id => `<button type="button" class="mic" data-mic="${id}">🎤 Dicta
 
 function notaDia(d){
   return `<div class="nd"><textarea data-nota="${d}" id="nd_${d}" placeholder="Cómo te sentiste (opcional)">${esc(notaDe(d))}</textarea>${mic('nd_'+d).replace('Dictar (si lo prefieres)','Dictar')}</div>`; }
+const textoEsf = v => { const e=esfDe(v); return e ? `<b>${v} · ${e.t}</b>: ${e.d}` : 'Pulsa un número.'; };
+function esfuerzoDia(d, c){ const v=esfDia(d,c);
+  return `<div class="esf${conSesion(c)?'':' oculto'}" data-esf="${d}"><p class="le">¿Cuánto esfuerzo te ha costado la sesión?</p>
+    <div class="escala">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" data-v="${n}" aria-label="Esfuerzo ${n} de 10" class="${v===n?'on':''}">${n}</button>`).join('')}</div>
+    <div class="extremos"><span>1 casi nada</span><span>10 el máximo</span></div><div class="que">${textoEsf(v)}</div></div>`; }
+const guiaEsf = () => `<div class="guia"><span class="l" style="margin:0">Tu esfuerzo, del 1 al 10<span class="ayuda">Al acabar cada sesión, marca el color y pon cuánto esfuerzo te ha costado, toda la sesión en conjunto.</span></span>
+    ${ESF.map(e=>`<div class="fe"><b class="n" style="background:${e.c};color:${e.x}">${e.n.length>1?e.n[0]+'-'+e.n[e.n.length-1]:e.n[0]}</b><span><b>${e.t}</b>: ${e.d}</span></div>`).join('')}
+    <p class="ojo"><b>Esfuerzo no es dolor.</b> El dolor va en el color; aquí pon solo lo que te has cansado. Y un número más alto no es mejor.</p></div>`;
 /* Día a día: una caja por semana (las que registra y, para ir apuntando, la de esta semana) */
 function diaADia(){
   const sems=[...new Set(R.sel.concat(ESTA))].filter(l=>!futura(l)).sort();
@@ -227,10 +281,11 @@ function diaADia(){
       <button type="button" class="${c==='no'?'on':''}" data-v="no" ${fut?'disabled':''}>—</button>
       <button type="button" class="v ${c==='v'?'on':''}" data-v="v" ${fut?'disabled':''}><span class="pt" style="background:var(--verde)"></span>Verde</button>
       <button type="button" class="a ${c==='a'?'on':''}" data-v="a" ${fut?'disabled':''}><span class="pt" style="background:var(--ambar)"></span>Amarillo</button>
-      <button type="button" class="r ${c==='r'?'on':''}" data-v="r" ${fut?'disabled':''}><span class="pt" style="background:var(--rojo)"></span>Rojo</button></div></div>${fut?'':notaDia(d)}`; }).join('')}</div>
-    <div class="msg">Marca todos los días (aunque sea con «—»).</div></div>`; };
+      <button type="button" class="r ${c==='r'?'on':''}" data-v="r" ${fut?'disabled':''}><span class="pt" style="background:var(--rojo)"></span>Rojo</button></div></div>${fut?'':esfuerzoDia(d,c)+notaDia(d)}`; }).join('')}</div>
+    <div class="msg">Marca todos los días (aunque sea con «—») y, en los que hiciste sesión, el esfuerzo del 1 al 10.</div></div>`; };
   return `<section class="diario"><h2><span>Mejor cada día, en el momento</span>Tu día a día</h2>
-    <p class="intro" style="margin-bottom:10px">El color de cada día en que hiciste tu sesión (si no tocaba o no la hiciste, «—») y, si quieres, cómo te sentiste. Se guarda en este móvil: así el domingo no tienes que acordarte.</p>
+    <p class="intro" style="margin-bottom:10px">El color de cada día en que hiciste tu sesión (si no tocaba o no la hiciste, «—»), el esfuerzo que te costó y, si quieres, cómo te sentiste. Se guarda en este móvil: así el domingo no tienes que acordarte.</p>
+    ${guiaEsf()}
     ${sems.map(caja).join('')}
     <p class="leyenda"><b>Verde</b>: 3/10 o menos, no sube mientras lo haces y al día siguiente igual o mejor. <b>Amarillo</b>: algo más cargado al día siguiente, se pasa en menos de 32 h. <b>Rojo</b>: pasa de 3, sube mientras lo haces o dura más de 32 h.</p></section>`;
 }
@@ -238,11 +293,14 @@ function diaADia(){
 function bloqueSemana(l, n, total){
   const w=R.w[l], U=previa(l), k=l;
   const ant = i => (U && U.p && U.p[i]!=null && U.acts && U.acts[i]===G.acts[i].trim()) ? `<div class="antes">${U.mismoEnvio?'La semana anterior':'La última vez'}: ${esc(opc(U.p[i])?opc(U.p[i]).t:U.p[i]+'/10')}</div>` : '';
+  const tiempo = i => { const m=MED[G.meds[i]]; if(!m) return '';
+    const mismo=U && U.t && U.t[i]!=null && U.acts && U.acts[i]===G.acts[i].trim();
+    return `<div class="tm" id="b_t${i}_${k}"><p class="le">${m.q}<span class="ayuda">${m.ay}</span></p><div class="chips" data-tm="${i}">${TIEMPOS.map(([v,t])=>`<button type="button" data-v="${v}" class="${w.t[i]===v?'on':''}">${t}</button>`).join('')}</div>${mismo?`<div class="antes">${U.mismoEnvio?'La semana anterior':'La última vez'}: ${tiempoTxt(U.t[i])}</div>`:''}<div class="msg">Elige un tiempo.</div></div>`; };
   return `<section class="bloque" data-sem="${k}">
   <h2>${total>1?`<span>Semana ${n} de ${total}</span>`:''}Semana ${esc(rango(l))}</h2>
 
   <div class="q" id="b_p_${k}"><span class="l">¿Cómo haces tus 3 actividades, comparado con el día de la valoración?<span class="ayuda">Debajo de cada opción, a cuánto equivale más o menos en la nota del 0 (no puedo hacerla) al 10 (como antes del dolor).</span></span>
-    ${[0,1,2].map(i=>`<div class="act"><p class="nom">${esc(G.acts[i].trim()||'Actividad '+(i+1))}</p><div class="opc" data-opc="${i}">${OPC.map(o=>`<button type="button" data-v="${o.k}" class="${w.p[i]===o.k?'on':''}" style="--c:${o.c};--bg:${o.bg};--tx:${o.tx};--txon:${o.txon}"><b>${o.t}</b><small>≈ ${o.n}</small></button>`).join('')}</div>${ant(i)}</div>`).join('')}
+    ${[0,1,2].map(i=>`<div class="act"><p class="nom">${esc(G.acts[i].trim()||'Actividad '+(i+1))}</p><div class="opc" data-opc="${i}">${OPC.map(o=>`<button type="button" data-v="${o.k}" class="${w.p[i]===o.k?'on':''}" style="--c:${o.c};--bg:${o.bg};--tx:${o.tx};--txon:${o.txon}"><b>${o.t}</b><small>≈ ${o.n}</small></button>`).join('')}</div>${ant(i)}${tiempo(i)}</div>`).join('')}
     <div class="msg">Elige una opción en las 3 actividades.</div></div>
 
   <div class="q" id="b_medio_${k}"><span class="l">Tu dolor medio de esa semana</span>${escala('medio',w.medio)}
@@ -367,6 +425,8 @@ function enlazar(){
   document.querySelectorAll('section.bloque').forEach(sec=>{ const l=sec.dataset.sem, w=R.w[l];
     sec.querySelectorAll('[data-opc]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; w.p[+el.dataset.opc]=b.dataset.v;
       el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); if(w.p.every(v=>v!=null)) quitarErr('p_'+l); guardarR(); repintarEvo(); });
+    sec.querySelectorAll('[data-tm]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const i=+el.dataset.tm; w.t[i]=+b.dataset.v;
+      el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); quitarErr('t'+i+'_'+l); guardarR(); });
     sec.querySelectorAll('[data-esc]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const id=el.dataset.esc; w[id]=+b.dataset.v;
       el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); quitarErr((id==='peor'?'brote':id)+'_'+l); guardarR(); if(id==='medio') repintarEvo(); });
     sec.querySelectorAll('[data-chip]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const id=el.dataset.chip; w[id]=b.dataset.v;
@@ -380,7 +440,11 @@ function enlazar(){
   document.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>dictar(b));
   document.querySelectorAll('[data-dd]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; const d=el.dataset.dd;
     ponColor(d, b.dataset.v); el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
-    const l=iso(lunesDe(deIso(d))); if(R.w[l] && R.w[l].dias.every(Boolean)) quitarErr('dias_'+l); guardarR(); });
+    const ce=document.querySelector(`[data-esf="${d}"]`); if(ce) ce.classList.toggle('oculto', !conSesion(b.dataset.v));
+    diasOk(d); guardarR(); });
+  document.querySelectorAll('[data-esf]').forEach(el=>el.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const d=el.dataset.esf;
+    dia(d).e=+b.dataset.v; el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); el.querySelector('.que').innerHTML=textoEsf(+b.dataset.v);
+    diasOk(d); guardar(); });
   const hoyC=document.querySelector('[data-hoy]'); if(hoyC) hoyC.onclick=e=>{ const b=e.target.closest('button'); if(!b) return;
     ponColor(HOYISO, b.dataset.v); guardarR(); const y=window.scrollY; pintar(); window.scrollTo(0,y); avisoHoy(); };
   document.querySelectorAll('[data-abrir]').forEach(b=>b.onclick=()=>{ const d=b.dataset.abrir; b.remove(); const c=document.querySelector(`[data-caja="${d}"]`); c.classList.remove('oculto'); c.querySelector('textarea').focus(); });
@@ -389,13 +453,15 @@ function enlazar(){
     if(d===HOYISO) avisoHoy(); });
   const t=(id,fn)=>{ const x=document.getElementById(id); if(x) x.oninput=()=>{ fn(x.value); guardar(); }; };
   t('nombre',v=>{G.nombre=v; quitarErr('nombre');});
-  [0,1,2].forEach(i=>t('act'+i,v=>{G.acts[i]=v; quitarErr('acts');
+  // si cambia el objetivo a mano, deja de preguntarse su tiempo: el que medía era el de antes
+  [0,1,2].forEach(i=>t('act'+i,v=>{G.acts[i]=v; G.meds[i]=''; document.querySelectorAll(`[data-tm="${i}"]`).forEach(x=>x.closest('.tm').remove()); quitarErr('acts');
     document.querySelectorAll('section.bloque').forEach(sec=>{ const s=sec.querySelectorAll('.act > .nom')[i]; if(s) s.textContent=v.trim()||'Actividad '+(i+1); }); }));
   t('comentario',v=>{R.comentario=v; G.borrador=R;});
   const ca=document.getElementById('cambiarActs'); if(ca) ca.onclick=()=>{ editarActs=true; pintar(); document.getElementById('b_acts').scrollIntoView({block:'center'}); };
 }
 function marcarHoy(){ const c=document.querySelector('[data-hoy]'); if(c) c.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===dia(HOYISO).c)); }
 let tAviso=null; function avisoHoy(){ const o=document.getElementById('okHoy'); if(!o) return; o.classList.remove('oculto'); clearTimeout(tAviso); tAviso=setTimeout(()=>o.classList.add('oculto'),1800); }
+function diasOk(d){ const l=iso(lunesDe(deIso(d))); if(R.w[l] && R.w[l].dias.every(Boolean) && !faltaEsf(l)) quitarErr('dias_'+l); }
 function quitarErr(id){ const b=document.getElementById('b_'+id); if(b) b.classList.remove('err'); }
 function validar(){
   if(!tieneActs() && !editarActs){ editarActs=true; pintar(); }
@@ -405,10 +471,11 @@ function validar(){
   if(!tieneActs()) mal.push('acts');
   ordenadas().forEach(l=>{ const w=R.w[l];
     if(w.p.some(v=>v==null)) mal.push('p_'+l);
+    [0,1,2].forEach(i=>{ if(MED[G.meds[i]] && w.t[i]==null) mal.push('t'+i+'_'+l); });
     if(w.medio==null) mal.push('medio_'+l);
-    if(w.dias.some(v=>!v)) mal.push('dias_'+l);
+    if(w.dias.some(v=>!v) || faltaEsf(l)) mal.push('dias_'+l);
     if(!w.brote || (w.brote==='Sí' && w.peor==null)) mal.push('brote_'+l); });
-  document.querySelectorAll('.q.err').forEach(x=>x.classList.remove('err'));
+  document.querySelectorAll('.q.err,.tm.err').forEach(x=>x.classList.remove('err'));
   mal.forEach(id=>{ const b=document.getElementById('b_'+id); if(b) b.classList.add('err'); });
   if(mal.length){ const b=document.getElementById('b_'+mal[0]); if(b) b.scrollIntoView({behavior:'smooth',block:'center'}); return false; }
   return true;
@@ -423,6 +490,8 @@ function resumenSemana(w){
   else txt='Toda en verde';
   return {sesiones:hechos.length, verde:n('v'), amarillo:n('a'), rojo:n('r'), txt};
 }
+
+const mediaEsf = e => { const x=e.filter(Boolean); return x.length ? Math.round(x.reduce((a,b)=>a+b,0)/x.length*10)/10 : null; };
 
 /* ===== PDF ===== */
 function crearPDF(){
@@ -467,6 +536,9 @@ function crearPDF(){
       doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
       doc.text(limpio('aprox. '+o.n+(prev!=null?'   ·   antes: '+(opc(prev)?opc(prev).t:prev+'/10'):'')),x0+37,y-0.2);
       y+=8; });
+    [0,1,2].forEach(i=>{ const m=MED[G.meds[i]]; if(!m) return;
+      const pt=(U&&U.t&&U.t[i]!=null&&U.acts&&U.acts[i]===acts[i])?'   (antes: '+tiempoTxt(U.t[i])+')':'';
+      fila(m.pdf, tiempoTxt(w.t[i])+pt); });
     y+=1.5; titulo('Dolor (0 nada · 10 el peor posible)');
     barra('Dolor medio de la semana', w.medio, U?U.medio:null);
     if (w.brote==='Sí') barra('En el brote, en el peor momento', w.peor, null);
@@ -477,17 +549,22 @@ function crearPDF(){
       if(c && c!=='no'){ doc.setFillColor(...COL[c]); doc.circle(cx,y+7,4.2,'F'); doc.setTextColor(255,255,255); doc.setFontSize(8); doc.text({v:'V',a:'A',r:'R'}[c],cx,y+8.2,{align:'center'}); }
       else { doc.setDrawColor(...LINEA); doc.setLineWidth(0.5); doc.circle(cx,y+7,4.2,'S'); doc.setLineWidth(0.2); doc.setTextColor(...GRIS); doc.setFontSize(9); doc.text('-',cx,y+8.2,{align:'center'}); }
     });
+    const esf=esfSemana(l), puestos=esf.filter(Boolean);
+    esf.forEach((v,i)=>{ if(!v) return; const cx=M+cw*i+cw/2; doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...NAVY); doc.text(v+'/10',cx,y+16,{align:'center'}); });
+    if(puestos.length) y+=6;
     y+=18; doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(...NAVY);
-    doc.text(limpio(sem.txt+'   ·   '+sem.sesiones+' sesiones: '+sem.verde+' verde, '+sem.amarillo+' amarillo, '+sem.rojo+' rojo'),M,y); y+=9;
+    doc.text(limpio(sem.txt+'   ·   '+sem.sesiones+' sesiones: '+sem.verde+' verde, '+sem.amarillo+' amarillo, '+sem.rojo+' rojo'),M,y); y+=puestos.length?5.5:9;
+    if(puestos.length){ doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...GRIS);
+      doc.text(limpio('Debajo de cada día, el esfuerzo de la sesión (1 casi nada · 10 el máximo). Media: '+mediaEsf(esf).toLocaleString('es-ES')),M,y); y+=9; }
     const notas=DIAS.map((d,i)=>notaDe(iso(mas(deIso(l),i))));
     if(notas.some(Boolean)){ titulo('Cómo se sintió cada día');
-      notas.forEach((t,i)=>{ if(t) fila(['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][i]+' '+mas(deIso(l),i).getDate()+({v:' · verde',a:' · amarillo',r:' · rojo'}[w.dias[i]]||''), t); }); y+=2; }
+      notas.forEach((t,i)=>{ if(t) fila(['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][i]+' '+mas(deIso(l),i).getDate()+({v:' · verde',a:' · amarillo',r:' · rojo'}[w.dias[i]]||'')+(esf[i]?' · esfuerzo '+esf[i]:''), t); }); y+=2; }
     titulo('Lo demás');
     fila('¿Algún brote esa semana?', w.brote);
     fila('¿Algo fuera del programa?', w.fuera.trim());
     fila('Días que cumplió todos sus hábitos', w.pieza==null?'-':w.pieza+' de 7');
     if(si===sems.length-1) fila('Comentario', R.comentario.trim());
-    registros.push({lunes:l, acts, act_cambio:w.p, act_cambio_aprox:w.p.map(k=>opc(k).v), dolor_medio:w.medio, peor:w.brote==='Sí'?w.peor:null, dias:w.dias, semana:sem, brote:w.brote, fuera:w.fuera.trim(), pieza:w.pieza, comentario:R.comentario.trim(), notas_dias:notas});
+    registros.push({lunes:l, acts, tiempo:[0,1,2].map(i=>MED[G.meds[i]]?{tipo:MED[G.meds[i]].tipo, min:w.t[i]}:null), act_cambio:w.p, act_cambio_aprox:w.p.map(k=>opc(k).v), dolor_medio:w.medio, peor:w.brote==='Sí'?w.peor:null, dias:w.dias, esfuerzo:esf, esfuerzo_medio:mediaEsf(esf), semana:sem, brote:w.brote, fuera:w.fuera.trim(), pieza:w.pieza, comentario:R.comentario.trim(), notas_dias:notas});
   });
 
   const n=doc.getNumberOfPages();
@@ -495,7 +572,7 @@ function crearPDF(){
     doc.text(limpio('Enviado el '+fecha+' · Confidencial: contiene datos de salud. Solo para Victor Sanz Fisio.'),M,290); doc.text(i+' / '+n,W-M,290,{align:'right'}); }
 
   // Datos en bruto dentro del PDF, para que el cerebro los lea sin teclear nada
-  const datos={v:5, tipo:'registro_semanal', enviado:ahora.toISOString(), registros};
+  const datos={v:7, tipo:'registro_semanal', enviado:ahora.toISOString(), registros};
   doc.setProperties({title:'Registro semanal', subject:'VSF_REGISTRO '+JSON.stringify(datos).replace(/[\u007f-￿]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')), creator:'Victor Sanz Fisio'});
   const base=G.nombre.trim().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'')||'paciente';
   return {doc, nombre:`Registro_${base}_${sems.join('_y_')}.pdf`};
@@ -513,7 +590,7 @@ async function enviar(){
       catch(e){ if(e.name!=='AbortError'){ doc.save(nombre); ok=true; } }
     } else { doc.save(nombre); ok=true; }
     if(ok){
-      ordenadas().forEach(l=>{ const w=R.w[l]; G.hist[l]={p:w.p.slice(), medio:w.medio, acts:G.acts.map(a=>a.trim())}; });
+      ordenadas().forEach(l=>{ const w=R.w[l]; G.hist[l]={p:w.p.slice(), t:w.t.slice(), medio:w.medio, acts:G.acts.map(a=>a.trim())}; });
       ultimoEnvio=JSON.parse(JSON.stringify(R)); G.borrador=null; guardar(); enviado=true; window.scrollTo(0,0);
     }
   } catch(e){ alert('No se ha podido crear el PDF. Prueba de nuevo o escríbeme por WhatsApp.'); }

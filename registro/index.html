@@ -73,6 +73,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--azul);}
 .semanas button[disabled]{opacity:.45;cursor:default;}
 .semanas small{font-size:12.5px;color:var(--gris);font-weight:500;white-space:nowrap;}
 .semanas small.env{color:var(--verde);}
+.apuntar summary{cursor:pointer;padding:12px 4px;font-size:15px;font-weight:600;color:var(--azul);}
 .bloque{border-top:3px solid var(--azul);padding-top:6px;margin:22px 0 0;}
 .bloque h2{font-size:19px;color:var(--navy);margin:6px 0 12px;line-height:1.25;}
 .bloque h2 span{display:block;font-size:12px;letter-spacing:1px;color:var(--azul);text-transform:uppercase;}
@@ -226,6 +227,8 @@ const PASADA = iso(mas(lunesDe(HOY),-7));
 // de lunes a jueves, la pasada (si aún no se mandó); si no, esta. Una semana ya enviada nunca sale marcada (P-002, 08/12/2026)
 const DEFECTO = (((HOY.getDay()+6)%7)<4 && !G.hist[PASADA]) ? PASADA : ESTA;
 const HOYISO = iso(HOY);
+// si la página se quedó abierta de otro día, se recarga sola con la fecha buena (lo apuntado está guardado)
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && iso(new Date())!==HOYISO) location.reload(); });
 /* Diario: el color y una nota de cada día, guardados por fecha en este móvil (opcional; Victor, 01/12/2026) */
 (()=>{ const lim=iso(mas(HOY,-70)); Object.keys(G.diario).forEach(d=>{ if(d<lim) delete G.diario[d]; }); })();
 const dia = d => G.diario[d] || (G.diario[d]={c:null, t:''});
@@ -271,22 +274,25 @@ function esfuerzoDia(d, c){ const v=esfDia(d,c);
 const guiaEsf = () => `<div class="guia"><span class="l" style="margin:0">Tu esfuerzo, del 1 al 10<span class="ayuda">Al acabar cada sesión, marca el color y pon cuánto esfuerzo te ha costado, toda la sesión en conjunto.</span></span>
     ${ESF.map(e=>`<div class="fe"><b class="n" style="background:${e.c};color:${e.x}">${e.n.length>1?e.n[0]+'-'+e.n[e.n.length-1]:e.n[0]}</b><span><b>${e.t}</b>: ${e.d}</span></div>`).join('')}
     <p class="ojo"><b>Esfuerzo no es dolor.</b> El dolor va en el color; aquí pon solo lo que te has cansado. Y un número más alto no es mejor.</p></div>`;
-/* Día a día: una caja por semana (las que registra y, para ir apuntando, la de esta semana) */
+/* Se puede marcar cualquier día de la semana, sin mirar la plantilla ni si ya ha llegado (Victor, 27/12/2026). */
+/* Día a día: justo debajo de elegir la semana, una caja por semana marcada (paciente, 26/12/2026).
+   Si la de esta semana no está marcada, queda plegada al final para ir apuntando. */
 function diaADia(){
-  const sems=[...new Set(R.sel.concat(ESTA))].filter(l=>!futura(l)).sort();
+  const sems=ordenadas();
   const caja = l => { const w=R.w[l];
     return `<div class="q" id="b_dias_${l}"><span class="l">Semana ${esc(rango(l))}${R.sel.includes(l)?'':'<span class="ayuda">Para ir apuntando cada día. La mandas cuando acabe la semana.</span>'}</span>
-    <div class="dias">${DIAS.map((dn,i)=>{ const f=mas(deIso(l),i), d=iso(f), fut=f>HOY, c=(w&&w.dias[i])||(G.diario[d]&&G.diario[d].c)||null;
+    <div class="dias">${DIAS.map((dn,i)=>{ const f=mas(deIso(l),i), d=iso(f), c=(w&&w.dias[i])||(G.diario[d]&&G.diario[d].c)||null;
       return `<div class="dia"><b>${dn}<small>${f.getDate()}</small></b><div class="chips" data-dd="${d}">
-      <button type="button" class="${c==='no'?'on':''}" data-v="no" ${fut?'disabled':''}>—</button>
-      <button type="button" class="v ${c==='v'?'on':''}" data-v="v" ${fut?'disabled':''}><span class="pt" style="background:var(--verde)"></span>Verde</button>
-      <button type="button" class="a ${c==='a'?'on':''}" data-v="a" ${fut?'disabled':''}><span class="pt" style="background:var(--ambar)"></span>Amarillo</button>
-      <button type="button" class="r ${c==='r'?'on':''}" data-v="r" ${fut?'disabled':''}><span class="pt" style="background:var(--rojo)"></span>Rojo</button></div></div>${fut?'':esfuerzoDia(d,c)+notaDia(d)}`; }).join('')}</div>
+      <button type="button" class="${c==='no'?'on':''}" data-v="no">—</button>
+      <button type="button" class="v ${c==='v'?'on':''}" data-v="v"><span class="pt" style="background:var(--verde)"></span>Verde</button>
+      <button type="button" class="a ${c==='a'?'on':''}" data-v="a"><span class="pt" style="background:var(--ambar)"></span>Amarillo</button>
+      <button type="button" class="r ${c==='r'?'on':''}" data-v="r"><span class="pt" style="background:var(--rojo)"></span>Rojo</button></div></div>${esfuerzoDia(d,c)+notaDia(d)}`; }).join('')}</div>
     <div class="msg">Marca todos los días (aunque sea con «—») y, en los que hiciste sesión, el esfuerzo del 1 al 10.</div></div>`; };
   return `<section class="diario"><h2><span>Mejor cada día, en el momento</span>Tu día a día</h2>
     <p class="intro" style="margin-bottom:10px">El color de cada día en que hiciste tu sesión (si no tocaba o no la hiciste, «—»), el esfuerzo que te costó y, si quieres, cómo te sentiste. Se guarda en este móvil: así el domingo no tienes que acordarte.</p>
-    ${guiaEsf()}
+    <details class="apuntar"><summary>¿Cómo pongo el esfuerzo del 1 al 10?</summary>${guiaEsf()}</details>
     ${sems.map(caja).join('')}
+    ${R.sel.includes(ESTA)?'':`<details class="apuntar"><summary>✏️ Ir apuntando esta semana (${esc(rango(ESTA))})</summary>${caja(ESTA)}</details>`}
     <p class="leyenda"><b>Verde</b>: 3/10 o menos, no sube mientras lo haces y al día siguiente igual o mejor. <b>Amarillo</b>: algo más cargado al día siguiente, se pasa en menos de 32 h. <b>Rojo</b>: pasa de 3, sube mientras lo haces o dura más de 32 h.</p></section>`;
 }
 
@@ -370,12 +376,12 @@ function pintar(){
   <div class="q" id="b_nombre"><label class="l" for="nombre">Tu nombre</label>
     <input type="text" id="nombre" value="${esc(G.nombre)}" autocomplete="name"><div class="msg">Escribe tu nombre.</div></div>
 
-  ${diaADia()}
-
-  <div class="q" id="b_sel"><span class="l">¿Qué semana registras?<span class="ayuda">Si se te pasó un domingo, marca también la otra: puedes mandarme dos semanas a la vez.</span></span>
+  <div class="q" id="b_sel"><span class="l">¿Qué semana registras?<span class="ayuda">Si se te pasó un domingo, marca también la otra: puedes mandarme dos semanas a la vez. Justo debajo te salen los días de lo que marques.</span></span>
     <div class="semanas">${SEMANAS.map(l=>{ const on=R.sel.includes(l), fut=futura(l); const nota = fut?'aún no':(enviada(l)?'✓ ya enviada':(l===ESTA?'esta semana':''));
       return `<button type="button" data-semana="${l}" class="${on?'on':''}" ${fut?'disabled':''}><span>${on?'☑':'☐'} ${fcorta(deIso(l))} – ${fcorta(mas(deIso(l),6))}</span><small class="${enviada(l)&&!fut?'env':''}">${nota}</small></button>`; }).join('')}</div>
     <div class="msg">Marca al menos una semana.</div></div>
+
+  ${diaADia()}
 
   ${editarActs ? `<div class="q" id="b_acts"><span class="l">Tus 3 actividades<span class="ayuda">${tieneActs()?'Cámbialas solo si Victor te lo ha pedido.':'Normalmente ya vienen puestas en el enlace que te mandé por WhatsApp. Si no te salen, ábrelo desde ese enlace o escríbelas tú: las que elegimos en la valoración.'}</span></span>
     ${[0,1,2].map(i=>`<input type="text" id="act${i}" style="margin-top:${i?8:0}px;font-weight:600" placeholder="Actividad ${i+1}" value="${esc(G.acts[i])}">`).join('')}

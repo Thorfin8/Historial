@@ -68,7 +68,8 @@ input:focus,textarea:focus{outline:none;border-color:var(--azul);}
 .repaso dt{font-size:12.5px;color:var(--gris);margin-top:7px;}
 .repaso dd{margin:0;font-size:14.5px;font-weight:500;}
 .repaso dd.nada{color:#9AA7B8;font-weight:400;}
-.volverwrap{max-width:640px;margin:0 auto;padding:12px 16px 0;}
+.volverwrap{max-width:640px;margin:0 auto;padding:12px 16px 0;display:flex;justify-content:space-between;gap:12px;}
+a.volver{text-decoration:none;}
 .volver{font:inherit;font-size:15px;font-weight:600;color:var(--azul);background:none;border:0;padding:6px 0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
 .volver span{font-size:20px;line-height:1;}
 a{color:var(--azul);}
@@ -80,7 +81,7 @@ a{color:var(--azul);}
   <div><p class="t1">VICTOR SANZ FISIO</p><p class="t2">Historial de salud · Lumbar de Acero</p></div>
 </header>
 <div class="barra"><i id="barra"></i></div>
-<div class="volverwrap"><button class="volver" id="volver" type="button"><span>←</span> Atrás</button></div>
+<div class="volverwrap"><button class="volver" id="volver" type="button"><span>←</span> Atrás</button><a class="volver oculto" id="alportal"><span>←</span> Volver al portal</a></div>
 <main id="main"></main>
 <div class="pie" id="pie"><div class="in">
   <button class="btn sec" id="atras" type="button">← Atrás</button>
@@ -319,12 +320,16 @@ const DENTRO_APP = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Bytedance|Snapc
 const AVISO_APP = DENTRO_APP ? `<div class="caja aviso"><p><strong>Ábrelo en tu navegador.</strong> Estás dentro de una app (Instagram, Facebook…) y desde aquí puede fallar el envío del PDF.</p><p>Pulsa los tres puntos <strong>⋯</strong> de arriba y elige <strong>«Abrir en el navegador»</strong> (Safari o Chrome).</p></div>` : '';
 
 /* ===== Pintar ===== */
-const $main = document.getElementById('main'), $sig = document.getElementById('siguiente'), $atr = document.getElementById('atras');
+const $main = document.getElementById('main'), $sig = document.getElementById('siguiente'), $atr = document.getElementById('atras'), $portal = document.getElementById('alportal');
+/* si viene del portal del paciente, botón para volver a él (solo a esta misma web o a la prueba local) */
+const PORTAL = (()=>{ try{ const u=new URL(new URLSearchParams(location.search).get('portal')); return u.origin===location.origin||u.origin==='http://localhost:8775' ? u.href : ''; }catch(e){ return ''; } })();
+if(PORTAL) $portal.href=PORTAL;
 function pintar(){
   const P = PASOS[paso];
   document.getElementById('barra').style.width = (paso/(PASOS.length-1)*100)+'%';
   $atr.classList.toggle('oculto', paso===0);
-  document.getElementById('volver').parentNode.classList.toggle('oculto', paso===0);
+  document.getElementById('volver').classList.toggle('oculto', paso===0); $portal.classList.toggle('oculto', !PORTAL);
+  $portal.parentNode.classList.toggle('oculto', paso===0&&!PORTAL);
   document.getElementById('pie').classList.toggle('oculto', !!P.final);
   $sig.textContent = paso===0 ? (Object.keys(A).length ? 'Seguir donde lo dejé' : 'Empezar') : 'Siguiente';
   let h = '';

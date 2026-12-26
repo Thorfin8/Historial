@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0A1230">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lumbar de Acero">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Lumbar de Acero</title>
+<link rel="apple-touch-icon" href="f/icono-180.png"><link rel="icon" href="f/icono-512.png">
+<style>
+@font-face{font-family:Poppins;font-weight:400;font-display:swap;src:url(f/400.ttf)}@font-face{font-family:Poppins;font-weight:500;font-display:swap;src:url(f/500.ttf)}@font-face{font-family:Poppins;font-weight:600;font-display:swap;src:url(f/600.ttf)}@font-face{font-family:Poppins;font-weight:700;font-display:swap;src:url(f/700.ttf)}
+*{box-sizing:border-box;margin:0}
+html{background:#05070B}
+body{min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 50% 35%,#12285a 0%,#0A1230 45%,#05070B 95%) fixed;color:#EAF2FB;font-family:Poppins,system-ui,sans-serif}
+#puerta{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px}
+#puerta form{width:100%;max-width:380px;text-align:center}
+#puerta img{width:84px;margin-bottom:18px}
+#puerta .m{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#96C3EB}
+#puerta h1{font-size:30px;line-height:1.15;margin:6px 0 10px}
+#puerta p{font-size:15px;line-height:1.55;color:#B4C2D6}
+#puerta input:not([type=checkbox]){width:100%;margin:0 0 12px;padding:15px 16px;border-radius:14px;border:2px solid rgba(150,195,235,.5);background:rgba(255,255,255,.07);color:#fff;font:500 17px Poppins,sans-serif}
+#puerta input:not([type=checkbox])::placeholder{color:rgba(255,255,255,.55)}
+#puerta input:focus-visible,#puerta button:focus-visible{outline:3px solid #F5C96B;outline-offset:2px}
+#puerta button{width:100%;padding:16px;border:0;border-radius:999px;background:linear-gradient(90deg,#3A7AC4,#5B9BE0);color:#fff;font:600 17px Poppins,sans-serif;cursor:pointer}
+#puerta button:disabled{opacity:.6}
+#puerta label{display:flex;gap:9px;align-items:center;justify-content:center;margin:0 0 18px;font-size:14px;color:#cfe0f5}
+#puerta label input{width:19px;height:19px;accent-color:#3A7AC4}
+#puerta button.ol{background:none;padding:12px;margin-top:6px;font-size:15px;color:#96C3EB;text-decoration:underline}
+#puerta .esp{display:none;margin-top:18px}
+/* con la sesión guardada no se enseña el formulario: parecería que le ha echado */
+#puerta.abriendo form>:not(img):not(.m):not(h1):not(.esp){display:none}#puerta.abriendo .esp{display:block}
+#puerta .er{min-height:46px;margin-top:14px;color:#FFB38A;font-size:14.5px}
+</style>
+</head>
+<body>
+<div id="puerta"><form id="fo">
+  <img src="f/logo.png" alt="Victor Sanz Fisio">
+  <div class="m">Tu espacio privado</div><h1>Lumbar de Acero</h1>
+  <p class="esp" role="status">Abriendo tu espacio…</p>
+  <p style="margin-bottom:22px">Entra con tu correo y tu contraseña.</p>
+  <input type="email" id="co" aria-label="Tu correo" placeholder="Tu correo" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+  <input type="password" id="cl" aria-label="Tu contraseña" placeholder="Tu contraseña" autocomplete="current-password">
+  <label><input type="checkbox" id="re" checked> Recordarme en este dispositivo</label>
+  <button id="bo">Entrar</button><button type="button" class="ol" id="ol">Es mi primera vez o la he olvidado</button><div class="er" id="er" role="alert"></div>
+</form></div>
+<script>/* Cuentas y base de datos del portal (Firebase por REST, sin librerías). Lo usan acceso.html y La Forja › Pacientes.
+   cfg = {apiKey, projectId}; auth, token y fs solo se cambian en la prueba local (prueba/simulador.mjs). */
+window.Nube=function(cfg,MEM){
+const A=cfg.auth||'https://identitytoolkit.googleapis.com/v1',T=cfg.token||'https://securetoken.googleapis.com/v1';
+const RAIZ='projects/'+cfg.projectId+'/databases/(default)/documents',F=(cfg.fs||'https://firestore.googleapis.com/v1')+'/'+RAIZ;
+let s=null;
+const falla=(c,m)=>Object.assign(Error(m||c),{codigo:c});
+async function pide(url,o){let r;try{r=await fetch(url,o)}catch(e){throw falla('RED')}
+  const d=await r.json().catch(()=>({}));if(r.ok)return d;const e=(Array.isArray(d)?d[0]:d).error||{};
+  throw falla(r.status===403&&e.status==='PERMISSION_DENIED'?'SIN_PERMISO':r.status===404?'NO_ESTA':String(e.message||r.status).split(/[ :]/)[0],e.message)}
+const J=b=>({method:'POST',headers:{'Content-Type':'application/json','X-Firebase-Locale':'es'},body:JSON.stringify(b)});
+const cuenta=(q,b)=>pide(A+'/accounts:'+q+'?key='+cfg.apiKey,J(b));
+const guarda=recordar=>{try{localStorage.removeItem(MEM);sessionStorage.removeItem(MEM);(recordar?localStorage:sessionStorage).setItem(MEM,s.refresh)}catch(e){}};
+async function renovar(refresh){const d=await pide(T+'/token?key='+cfg.apiKey,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(refresh)});
+  s={uid:d.user_id,id:d.id_token,refresh:d.refresh_token,fin:Date.now()+d.expires_in*1000}}
+async function base(ruta,o={}){if(!s)throw falla('SIN_SESION');if(Date.now()>s.fin-60000)await renovar(s.refresh);
+  return pide(F+ruta,{...o,headers:{Authorization:'Bearer '+s.id,...(o.body?{'Content-Type':'application/json'}:{})}})}
+/* valores de Firestore ⇄ JavaScript */
+const a=v=>v===true||v===false?{booleanValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(a)}}:v&&typeof v==='object'?{mapValue:{fields:campos(v)}}:{stringValue:String(v)};
+const campos=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,a(v)]));
+const de=v=>'booleanValue'in v?v.booleanValue:'arrayValue'in v?(v.arrayValue.values||[]).map(de):'mapValue'in v?llano(v.mapValue.fields):v.stringValue??null;
+const llano=f=>Object.fromEntries(Object.entries(f||{}).map(([k,v])=>[k,de(v)]));
+const id=n=>n.split('/').pop(),doc=d=>({id:id(d.name),...llano(d.fields)});
+return{
+  get uid(){return s&&s.uid},
+  async entrar(correo,clave,recordar){const d=await cuenta('signInWithPassword',{email:correo.trim(),password:clave,returnSecureToken:true});
+    s={uid:d.localId,id:d.idToken,refresh:d.refreshToken,fin:Date.now()+d.expiresIn*1000};guarda(recordar)},
+  async volver(){let g='',local=true;try{g=localStorage.getItem(MEM);if(!g){local=false;g=sessionStorage.getItem(MEM)}}catch(e){}if(!g)return false;
+    await renovar(g);guarda(local);return true},
+  salir(){s=null;try{localStorage.removeItem(MEM);sessionStorage.removeItem(MEM)}catch(e){}},
+  /* si el correo no existe, no se dice: nadie puede averiguar quién es paciente */
+  async recuperar(correo){try{await cuenta('sendOobCode',{requestType:'PASSWORD_RESET',email:correo.trim()})}catch(e){if(e.codigo!=='EMAIL_NOT_FOUND')throw e}},
+  /* la contraseña de alta es aleatoria y no la ve nadie: el paciente pone la suya desde el correo */
+  async crear(correo){const p=[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('')+'aA1!';
+    return (await cuenta('signUp',{email:correo.trim(),password:p,returnSecureToken:true})).localId},
+  async lee(ruta){try{return doc(await base('/'+ruta))}catch(e){if(e.codigo==='NO_ESTA')return null;throw e}},
+  async varios(col,ids){if(!ids.length)return{};const d=await base(':batchGet',{method:'POST',body:JSON.stringify({documents:ids.map(n=>`${RAIZ}/${col}/${n}`)})});
+    return Object.fromEntries(d.filter(x=>x.found).map(x=>{const y=doc(x.found);return[y.id,y]}))},
+  async lista(col){let t='',r=[];do{const d=await base('/'+col+'?pageSize=300'+(t?'&pageToken='+encodeURIComponent(t):''));r.push(...(d.documents||[]).map(doc));t=d.nextPageToken}while(t);return r},
+  /* cambia solo los campos indicados en «mascara»; si uno no viene en «datos», se borra */
+  pon(ruta,datos,mascara){return base('/'+ruta+'?'+mascara.map(m=>'updateMask.fieldPaths='+encodeURIComponent(m)).join('&'),{method:'PATCH',body:JSON.stringify({fields:campos(datos)})})}
+}};
+</script>
+<script>
+(function(){
+const VER='my50jxhm',$=i=>document.getElementById(i),CFG={"apiKey":"AIzaSyDXil1PGjjuu1MIKsGt-583i1Kobz004js","projectId":"portal-vsf"},MEM='lda.sesion'+(CFG.auth?'.prueba':''),N=Nube(CFG,MEM);
+const de64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),K={};
+/* cada archivo se abre con la llave de su documento («01.pdf» → 01) */
+async function leer(n){const c=n.split('.')[0].replace('guia','app');if(!K[c])throw Error('sin llave');
+  const r=await fetch('c/'+n+'.bin?v='+VER);if(!r.ok)throw Error('red');const b=new Uint8Array(await r.arrayBuffer());
+  const k=await crypto.subtle.importKey('raw',de64(K[c]),'AES-GCM',false,['decrypt']);
+  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)))}
+const pocas=async(ids)=>{for(let i=0;i<ids.length;i+=10)for(const [n,d] of Object.entries(await N.varios('llaves',ids.slice(i,i+10))))K[n]=d.k};
+async function abrir(){
+  const yo=await N.lee('accesos/'+N.uid);if(!yo||!yo.activo)throw Object.assign(Error(),{codigo:'SIN_PERMISO'});
+  await pocas(['app']);const app=JSON.parse(new TextDecoder().decode(await leer('app'))),cerradas=new Set(yo.bloqueadas||[]);
+  const [pr]=await Promise.all([N.lee('progreso/'+N.uid),pocas(app.piezas.filter(p=>p.estado!=='pronto'&&p.tipo!=='canal'&&!cerradas.has(p.n)).map(p=>p.n))]);
+  /* tics: primero en el móvil y luego a la nube; si no hay conexión, se quedan pendientes y se mandan después */
+  const CO='lda.'+N.uid+'.pendientes';let pend={};try{pend=JSON.parse(localStorage.getItem(CO))||{}}catch(e){}
+  const hechos={...((pr||{}).hechos||{})};for(const n in pend)pend[n]?hechos[n]=pend[n]:delete hechos[n];
+  const anota=()=>{try{localStorage.setItem(CO,JSON.stringify(pend))}catch(e){}};let cola=Promise.resolve();
+  const mandar=()=>cola=cola.then(async()=>{const v={...pend},ks=Object.keys(v);if(!ks.length)return;
+    await N.pon('progreso/'+N.uid,{hechos:Object.fromEntries(ks.filter(k=>v[k]).map(k=>[k,v[k]]))},ks.map(k=>'hechos.`'+k+'`'));
+    for(const k of ks)if(pend[k]===v[k])delete pend[k];anota()}).catch(()=>{});
+  addEventListener('online',mandar);mandar();N.pon('progreso/'+N.uid,{entrada:new Date().toISOString()},['entrada']).catch(()=>{});
+  const st=document.createElement('style');st.textContent=app.css;document.head.appendChild(st);$('puerta').remove();
+  window.LDA={app,yo:{uid:N.uid,mias:yo.para_ti||[],cerradas,hechos:Object.keys(hechos)},leer,abre:n=>!!K[n],
+    tic(n,v){pend[n]=v?new Date().toISOString():null;anota();mandar()},salir(){N.salir();location.hash='';location.reload()}};
+  const s=document.createElement('script');s.textContent=app.js;document.body.appendChild(s)}
+const TX={RED:'No hay conexión. Compruébala y prueba otra vez.',SIN_PERMISO:'Tu acceso no está activo. Escríbeme por WhatsApp y lo miramos.',USER_DISABLED:'Tu acceso no está activo. Escríbeme por WhatsApp y lo miramos.',
+  TOO_MANY_ATTEMPTS_TRY_LATER:'Demasiados intentos seguidos. Espera unos minutos y prueba otra vez.',MAL:'El correo o la contraseña no coinciden. Si no te acuerdas, pulsa «Es mi primera vez o la he olvidado».'};
+const MAL=['INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND','INVALID_EMAIL','MISSING_PASSWORD'],CADUCA=['TOKEN_EXPIRED','INVALID_REFRESH_TOKEN','USER_NOT_FOUND'];
+const er=t=>{$('er').textContent=t},carga=on=>{$('bo').disabled=$('ol').disabled=on;$('bo').textContent=on?'Abriendo…':'Entrar';if(!on)$('puerta').classList.remove('abriendo')};
+const mal=e=>{carga(false);er(MAL.includes(e.codigo)?TX.MAL:TX[e.codigo]||'No he podido abrirlo. Prueba otra vez.')};
+$('fo').addEventListener('submit',async e=>{e.preventDefault();er('');carga(true);try{await N.entrar($('co').value,$('cl').value,$('re').checked);await abrir()}catch(x){if(x.codigo==='SIN_PERMISO')N.salir();mal(x)}});
+$('ol').addEventListener('click',async()=>{if(!$('co').reportValidity())return;carga(true);try{await N.recuperar($('co').value);carga(false);er('Si ese correo está dado de alta, te acaba de llegar un mensaje para poner tu contraseña. Mira también en correo no deseado.')}catch(x){mal(x)}});
+if(!window.crypto||!crypto.subtle){er('Este navegador no puede abrir el portal. Prueba con Safari o Chrome actualizados.');$('bo').disabled=true;return}
+try{if(localStorage.getItem(MEM)||sessionStorage.getItem(MEM))$('puerta').classList.add('abriendo')}catch(e){}
+carga(true);N.volver().then(si=>si?abrir():carga(false)).catch(x=>{if(CADUCA.includes(x.codigo)){N.salir();carga(false);er('Vuelve a entrar con tu contraseña.')}else{if(x.codigo==='SIN_PERMISO')N.salir();mal(x)}});
+
+})();
+</script>
+</body>
+</html>
